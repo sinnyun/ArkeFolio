@@ -1,8 +1,8 @@
 diff --git a/src/events.rs b/src/events.rs
-index 0bf395f1e1ceac46f60da6aac0aab5722a63d041..5720f2dae4ddb883c26555d86ce752b1e588ae96 100644
+index b28715e329040cff78bad8f03e398da0d3976041..039c32ab73f7af00401f8c5be9b45c42e083ef34 100644
 --- a/src/events.rs
 +++ b/src/events.rs
-@@ -453,6 +453,16 @@ impl WindowsWindowInner {
+@@ -408,6 +408,16 @@ impl WindowsWindowInner {
                  .hovered_status_change
                  .set(Some(callback));
          }

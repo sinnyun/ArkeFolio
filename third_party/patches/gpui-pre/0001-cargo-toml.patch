@@ -1,10 +1,10 @@
-Arke's changes to Cargo.toml. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+Arke: cargo toml. See third_party/README.md.
 
 diff --git a/Cargo.toml b/Cargo.toml
-index b37d3f9217fc6fc6aa2b93c5a97f199a134f591d..f60bc97aa868e294b72c30220856a51c116712d1 100644
+index 126598eda084344d0d1c4855d1eb583347d07561..67dfdde88059ab79fb18af9b46ba610f9cbfc10d 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -95,198 +95,6 @@ x11 = ["scap?/x11"]
+@@ -93,202 +93,6 @@ x11 = ["scap?/x11"]
  name = "gpui"
  path = "src/gpui.rs"
  
@@ -200,10 +200,14 @@ index b37d3f9217fc6fc6aa2b93c5a97f199a134f591d..f60bc97aa868e294b72c30220856a51c
 -name = "action_macros"
 -path = "tests/action_macros.rs"
 -
+-[[test]]
+-name = "eq_hash"
+-path = "tests/eq_hash.rs"
+-
  [dependencies.accesskit]
- version = "0.24.0"
+ version = "0.25.2"
  features = ["enumn"]
-@@ -379,20 +187,14 @@ default-features = false
+@@ -370,20 +174,14 @@ default-features = false
  
  [dependencies.image]
  version = "0.25.1"

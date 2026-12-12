@@ -510,7 +510,7 @@ impl Sidebar {
         let fits = cx
             .text_system()
             .line_wrapper(theme::ui_font_at(gpui::FontWeight::NORMAL), theme::fs_11())
-            .should_truncate_line(&label, room, "", gpui::TruncateFrom::End)
+            .truncation_range(&label, room, "", gpui::TruncateFrom::End)
             .is_none();
         // A row of its own when it doesn't fit beside the last tiles.
         let own_row = !fits || free == per_row;

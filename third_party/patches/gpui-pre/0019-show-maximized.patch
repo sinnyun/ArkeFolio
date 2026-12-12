@@ -1,8 +1,8 @@
 diff --git a/src/platform.rs b/src/platform.rs
-index 02508190a4bcbdad910f6f13995a2cb198f4c233..12ae29e6123de1e4b166763e568785ac9cb77b31 100644
+index 04d03075f0026c75aee1a167d2134cc5e5e1aae4..c85a5a95ef9fa8341b4c21b4252e93822eddfa92 100644
 --- a/src/platform.rs
 +++ b/src/platform.rs
-@@ -2847,6 +2847,12 @@ pub struct WindowParams {
+@@ -2935,6 +2935,12 @@ pub struct WindowParams {
      #[cfg_attr(any(target_os = "linux", target_os = "freebsd"), allow(dead_code))]
      pub show: bool,
  
@@ -16,10 +16,10 @@ index 02508190a4bcbdad910f6f13995a2cb198f4c233..12ae29e6123de1e4b166763e568785ac
      #[cfg_attr(feature = "wayland", allow(dead_code))]
      pub icon: Option<Arc<image::RgbaImage>>,
 diff --git a/src/window.rs b/src/window.rs
-index fd15daeb00586c7a622f79abd50a145e7852c55d..b98801d4be014eacabfc9f97cbee6de0861531cb 100644
+index a3360f91bfe054f797592b7daa6384177815f69f..ddec54ea6bf6ba5825e11431a5fe81bba53d7583 100644
 --- a/src/window.rs
 +++ b/src/window.rs
-@@ -1711,6 +1711,7 @@ impl Window {
+@@ -1929,6 +1929,7 @@ impl Window {
                  is_minimizable,
                  focus,
                  show,

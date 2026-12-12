@@ -1,0 +1,36 @@
+diff --git a/src/node.rs b/src/node.rs
+index 41cb62b..997216d 100644
+--- a/src/node.rs
++++ b/src/node.rs
+@@ -558,6 +558,22 @@ impl NodeWrapper<'_> {
+             .map(|s| StrWrapper::new(s, self.string_buffer))
+     }
+ 
++    // Arke: the keyboard shortcut and the access key, which AccessKit has but this adapter left
++    // out, so a menu item's "Alt+Enter" and "R" reach screen readers.
++    fn accelerator_key(&mut self) -> Option<StrWrapper<'_>> {
++        self.node
++            .data()
++            .keyboard_shortcut()
++            .map(|s| StrWrapper::new(s, self.string_buffer))
++    }
++
++    fn access_key(&mut self) -> Option<StrWrapper<'_>> {
++        self.node
++            .data()
++            .access_key()
++            .map(|s| StrWrapper::new(s, self.string_buffer))
++    }
++
+     fn class_name(&mut self) -> Option<StrWrapper<'_>> {
+         self.node
+             .class_name()
+@@ -1317,6 +1333,8 @@ properties! {
+     (UIA_HasKeyboardFocusPropertyId, is_focused),
+     (UIA_LiveSettingPropertyId, live_setting),
+     (UIA_AutomationIdPropertyId, automation_id),
++    (UIA_AcceleratorKeyPropertyId, accelerator_key),
++    (UIA_AccessKeyPropertyId, access_key),
+     (UIA_ClassNamePropertyId, class_name),
+     (UIA_OrientationPropertyId, orientation),
+     (UIA_IsRequiredForFormPropertyId, is_required),

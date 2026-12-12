@@ -1,0 +1,23 @@
+Arke: sync window open. See third_party/README.md.
+
+diff --git a/src/app.rs b/src/app.rs
+index 6b2e6afde21fb1c69e2df3a6a1f33c1243fbe987..a3a860b1f6e5e3a0cb5e3a97571c5efae80cb0f0 100644
+--- a/src/app.rs
++++ b/src/app.rs
+@@ -1789,11 +1789,15 @@ impl App {
+         })
+     }
+ 
+-    pub(crate) fn open_window_sync<V: 'static + Render>(
++    /// Open immediately for Arke callers that need the handle before returning.
++    pub fn open_window_sync<V: 'static + Render>(
+         &mut self,
+         options: crate::WindowOptions,
+         build_root_view: impl FnOnce(&mut Window, &mut App) -> Entity<V>,
+     ) -> anyhow::Result<WindowHandle<V>> {
++        if self.quitting {
++            anyhow::bail!("app is quitting");
++        }
+         self.update(|cx| {
+             let id = cx.windows.insert(None);
+             let handle = WindowHandle::new(id);

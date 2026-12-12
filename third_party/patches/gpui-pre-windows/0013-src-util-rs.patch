@@ -1,19 +1,19 @@
 Arke's changes to src/util.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/util.rs b/src/util.rs
-index b3badd84d104b123ab7e6cdb3129034641ead4f7..7633b5451e08735cf30dfba287da65aefc1b5cc1 100644
+index 10e9034ffc7300aadf977849a86e0067823d8d18..373ce02ac6693a40daad6ff1ec531d07c24c023e 100644
 --- a/src/util.rs
 +++ b/src/util.rs
-@@ -7,6 +7,8 @@ use windows::{
+@@ -6,6 +6,8 @@ use windows::{
          Color,
          ViewManagement::{UIColorType, UISettings},
      },
 +    // zed#63821: `RtlGetVersion` tells Windows 10 from Windows 11.
 +    Wdk::System::SystemServices::RtlGetVersion,
      Win32::{
-         Foundation::*, Graphics::Dwm::*, System::LibraryLoader::LoadLibraryA,
+         Foundation::*, Graphics::Dwm::*, System::SystemInformation::OSVERSIONINFOW,
          UI::WindowsAndMessaging::*,
-@@ -17,6 +19,47 @@ use windows::{
+@@ -16,6 +18,47 @@ use windows::{
  use crate::*;
  use gpui::*;
  
@@ -61,7 +61,7 @@ index b3badd84d104b123ab7e6cdb3129034641ead4f7..7633b5451e08735cf30dfba287da65ae
  pub(crate) trait HiLoWord {
      fn hiword(&self) -> u16;
      fn loword(&self) -> u16;
-@@ -131,10 +174,24 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
+@@ -130,10 +173,24 @@ pub(crate) fn load_cursor(style: CursorStyle) -> Option<HCURSOR> {
  }
  
  /// This function is used to configure the dark mode for the window built-in title bar.

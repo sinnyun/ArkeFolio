@@ -17,8 +17,7 @@ the pristine package, so an upgrade re-applies them and a check catches an edit 
   folders), applied before the patches so they don't carry deleted files.
 - `version.txt`: the package version the patches apply to.
 
-The first patches are committed with the upgrade to 0.3.14; until then the folder doesn't exist
-and `check` says so.
+The GPUI series started with 0.3.14. The AccessKit patch is replayed separately as described below.
 
 `cargo xtask gpui-patches` (`tools/xtask/src/gpui_patches.rs`) keeps them and the copies in step.
 It downloads the pristine package once from crates.io, checks its SHA-256 against the crates.io
@@ -61,15 +60,68 @@ When gpui-pre is upgraded:
 4. `cargo xtask gpui-patches check`, then update the versions in the headings below and drop
    the entries of changes upstream has.
 
-## gpui-pre-windows 0.3.14
+## Migration from Arke 0.12.3 (588f3303)
+
+The application pins the GPUI family to 0.3.16 (Zed 344bcda). Its Windows accessibility
+path uses AccessKit 0.25.2 and accesskit_windows 0.35.3. A consuming workspace must repeat
+all three root overrides. Cargo ignores dependency workspaces' patch tables.
+
+- Core patches 0002–0008, 0010–0011 and 0015–0020 retain their existing behavior.
+  The manifest still omits example and test targets. 0021 records the external file drop
+  modality fix that was present in the release copy but absent from its patch set.
+- Upstream now handles descending and unordered glyph indices in
+  `ShapedGlyphs::split_at_index` and includes the descending-index test in `line.rs`.
+  This replaces core patch 0012 and the splitting portion of 0013. Keep Arke's reordered
+  wrapping and directional ellipsis, using 0.3.16's range-based truncation and style handling.
+- 0023 exposes the existing synchronous window constructor with a shutdown check. Arke's
+  main, properties and menu windows need an immediate result. The asynchronous API remains
+  available. 0024 uses one upstream callback slot for test activation, deactivation and actions.
+- Windows 0001–0003, 0007, 0009, 0012–0014, 0018–0019, 0021 and 0028 replay separately.
+  0029–0033 regroup the conflicting patches by build, DirectWrite, atlas, renderer and window
+  lifecycle. 0.3.16 moved D3D11 into gpui-pre-d3d11. To preserve the renderer and device
+  changes below, the Windows copy still builds Arke's in-crate D3D11 backend and shaders.
+  The d3d11 feature remains accepted and the renderer is always built on Windows.
+  This replaces upstream's graphics.rs dispatch. The atlas is from gpui-pre-d3d11 0.3.16
+  (Apache-2.0), including dedicated allocations, eviction and byte accounting. DirectWrite
+  uses ShapedGlyphs and translates segments before appending. Clipboard and keyboard use
+  the new gpui_util collections. Review platform, event and window changes together when
+  rebasing because they share the local renderer, input and drag/drop lifecycle.
+
+### Windows validation (Rust 1.100.0)
+
+Formatting, cargo shear, locked app check/build, workspace all-target Clippy with warnings
+denied and replay checks passed (21 core patches, 17 Windows patches and the separate
+AccessKit patch). An external workspace checked gpui-kit 0.13.0, arke-app and
+duckx-app-desktop (2d7e6d6) together with the three overrides. Cargo resolved one package
+ID each for GPUI, platform and Windows. The probe passed App to DuckX key bindings and
+converted Entity<Editor> to AnyView using gpui-kit and GPUI types, including a Window
+reference check. Arke exports run(), so its compatibility was checked by compilation and
+dependency identity.
+
+The CI nextest profile ran 3,392 tests on each revision (63 skipped). Baseline had 3,383
+passes, eight failures and one timeout. After migration 3,390 passed, including the recycle
+bin test on retry. Two baseline failures remained with the same results: Chinese filename
+ordering and Windows PDF rendering (560×280 instead of 400×200). The six thumbnail host
+failures did not recur after building the standalone executable. The separate ignored
+Windows ZIP shell data object drop and paste test passed.
+
+A portable copy showed the test folder, image thumbnail, sidebar, tab controls and both
+panes. Checked navigation, pane resizing, internal drag, context menu rename, Chinese
+text entry and filtering. UI Automation exposed menu rows and the rename field, though
+the reported focus stayed on search during rename. Closing the popup logged a late
+follow-up frame for a missing window once. Rename completed and both panes refreshed.
+External drag handoff was covered by tests, without a manual cross-process drag or
+an IME composition test.
+
+## gpui-pre-windows 0.3.16
 
 Zed's Windows platform crate (Apache-2.0), unchanged except for:
 
 - `Cargo.toml` `image` features: only `bmp`, `gif`, `jpeg`, `png`, `rayon`, `tiff` and `webp`,
   as in gpui-pre below.
 - Right-to-left text (`src/direct_write.rs` `DrawGlyphRun`, `StringIndexConverter`,
-  `glyph_utf16_start_indices`): zed-industries/zed#67281 (which supersedes #57237), still open
-  upstream. DirectWrite has already reordered and shaped the run; upstream dropped its
+  `glyph_utf16_start_indices`): zed-industries/zed#67281 (which supersedes #57237), ported for Arke.
+  DirectWrite has already reordered and shaped the run; upstream dropped its
   `bidiLevel` and `baselineOriginX`, so Arabic, Hebrew and Persian came out reversed. A
   right-to-left run is now laid out leftwards from its baseline origin, glyphs are sorted left
   to right, the run width ignores glyph offsets, and UTF-16 positions map to UTF-8 through a
@@ -453,7 +505,7 @@ Zed's Windows platform crate (Apache-2.0), unchanged except for:
   log says how long it took (`GPU memory released`). Test:
   `releasing_idle_memory_keeps_the_device`. Worth offering upstream. (#658)
 
-## accesskit_windows 0.34.0
+## accesskit_windows 0.35.3
 
 AccessKit's Windows adapter (MIT OR Apache-2.0), which gpui-pre-windows uses, unchanged except
 for (its `CHANGELOG.md` is left out):
@@ -462,24 +514,26 @@ for (its `CHANGELOG.md` is left out):
   node's `keyboard_shortcut` and `access_key` are given to UI Automation as `AcceleratorKey` and
   `AccessKey`. The adapter left both out, so a menu item's key ("Alt+Enter") and access key
   ("R") never reached a screen reader, which reads them (or not) as it does for Windows' own
-  menus. Worth offering upstream. Not kept by `cargo xtask gpui-patches`: compare the copy with
-  the crates.io package of the same version by hand. (#795)
+  menus. Both properties were still absent in 0.35.3. (#795)
 
-## gpui-pre 0.3.14
+To replay outside the workspace, extract the crates.io package named in
+`patches/accesskit_windows/version.txt`. Keep only Cargo.toml, README.md and src/ (the
+published package now excludes examples). From that clean directory, run
+`git -c core.autocrlf=false apply <absolute-path-to-0001-menu-keys.patch>` using the patch in
+`third_party/patches/accesskit_windows/`. Compare the resulting file list and contents
+with the vendored copy. The only source change is 18 added lines in src/node.rs.
+
+## gpui-pre 0.3.16
 
 Zed's GPUI (Apache-2.0), unchanged except for:
 
 - `src/platform.rs` `WindowParams::maximized`, set in `src/window.rs` `Window::new` when the options say
   `WindowBounds::Maximized`: tells the platform to show the window maximized from the start (see
   `WindowsWindow::new` under gpui-pre-windows). Other platforms ignore it. (#244)
-- `src/text_system/line_layout.rs` `LineLayout::split_at` (and a test in `line.rs`): from
-  zed-industries/zed#67281, with the right-to-left glyph runs in gpui-pre-windows. It assumed
-  glyph byte indices ascend, but a right-to-left run is in visual order, so splitting such a
-  line could overflow; it now tests each glyph's index. (#277)
 - Wrapped right-to-left text (`src/text_system/line_layout.rs`
   `LineLayout::is_visually_reordered`, `wrap_reordered`, and
-  `LineLayoutCache::layout_wrapped_line`): zed-industries/zed#67197, still
-  open upstream. With the glyph runs above in visual order, `compute_wrap_boundaries` cut a
+  `LineLayoutCache::layout_wrapped_line`): zed-industries/zed#67197, ported for
+  Arke. With the glyph runs above in visual order, `compute_wrap_boundaries` cut a
   right-to-left paragraph where its glyphs crossed the wrap width from the left, so a two-line
   name in the icons view had its end on the first line, fragments on the second and text out
   of its tile. A line whose glyphs shaping reordered is now broken in reading order (the same

@@ -1,10 +1,10 @@
 Arke: a platform may keep a new window hidden until its accessibility adapter exists (PlatformWindow::show_deferred, called right after a11y_init); the window state is read after it is shown.
 
 diff --git a/src/platform.rs b/src/platform.rs
-index 12ae29e6123de1e4b166763e568785ac9cb77b31..ab3b5fbc5372ced23086fbdc73d57b0eddd8bcdb 100644
+index c85a5a95ef9fa8341b4c21b4252e93822eddfa92..0180c442dfd97ec6ff76da70a67ca3d9884dbd03 100644
 --- a/src/platform.rs
 +++ b/src/platform.rs
-@@ -1539,6 +1539,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1550,6 +1550,11 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      /// Initialize the accessibility adapter with callbacks.
      fn a11y_init(&self, _callbacks: A11yCallbacks) {}
  
@@ -17,10 +17,10 @@ index 12ae29e6123de1e4b166763e568785ac9cb77b31..ab3b5fbc5372ced23086fbdc73d57b0e
      fn a11y_tree_update(&self, _tree_update: accesskit::TreeUpdate) {}
  
 diff --git a/src/window.rs b/src/window.rs
-index b98801d4be014eacabfc9f97cbee6de0861531cb..f95e008014daa36a7e5e35c1617823ade1eb1ed8 100644
+index ddec54ea6bf6ba5825e11431a5fe81bba53d7583..f8b6a27d07bf8d5b3fdbcfbcca0f799e28dc0b45 100644
 --- a/src/window.rs
 +++ b/src/window.rs
-@@ -1739,10 +1739,6 @@ impl Window {
+@@ -1957,10 +1957,6 @@ impl Window {
          let appearance = platform_window.appearance();
          let text_system = Rc::new(WindowTextSystem::new(cx.text_system().clone()));
          let invalidator = WindowInvalidator::new(handle.window_id());
@@ -31,7 +31,7 @@ index b98801d4be014eacabfc9f97cbee6de0861531cb..f95e008014daa36a7e5e35c1617823ad
          let hovered = Rc::new(Cell::new(platform_window.is_hovered()));
          let needs_present = Rc::new(Cell::new(false));
          let scene_animation_interval = Rc::new(Cell::new(None::<Duration>));
-@@ -1753,12 +1749,6 @@ impl Window {
+@@ -1971,12 +1967,6 @@ impl Window {
              .request_decorations(window_decorations.unwrap_or(WindowDecorations::Server));
          platform_window.set_background_appearance(window_background);
  
@@ -44,7 +44,7 @@ index b98801d4be014eacabfc9f97cbee6de0861531cb..f95e008014daa36a7e5e35c1617823ad
          let accessibility_force_disabled = cx.accessibility_force_disabled;
          let a11y_active_flag = Arc::new(AtomicBool::new(false));
  
-@@ -1885,6 +1875,22 @@ impl Window {
+@@ -2103,6 +2093,22 @@ impl Window {
                  .detach();
          }
  

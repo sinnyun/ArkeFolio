@@ -1,8 +1,8 @@
 diff --git a/src/events.rs b/src/events.rs
-index 9c83cce02899fb2181e5213d03fd2e42d3477704..9d220a9913a20c0dcd7c88176430d2a321b13318 100644
+index 039c32ab73f7af00401f8c5be9b45c42e083ef34..d37f2479cc6daadd54071da76c0adfdd732bbed4 100644
 --- a/src/events.rs
 +++ b/src/events.rs
-@@ -804,7 +804,15 @@ impl WindowsWindowInner {
+@@ -569,7 +569,15 @@ impl WindowsWindowInner {
          wparam: WPARAM,
          lparam: LPARAM,
      ) -> Option<isize> {

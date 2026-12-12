@@ -1,7 +1,7 @@
 Arke's changes to src/scene.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/scene.rs b/src/scene.rs
-index cccc92489295ac175a66fe1c70d728a43e973f49..2e74977d1032caec543695b8b8d0d8d5572bb2c1 100644
+index b9f2d823e78be238364d7b3809af8992a0d5fedd..5155680c5a786d2b5d59769396ec8694e911ba1f 100644
 --- a/src/scene.rs
 +++ b/src/scene.rs
 @@ -1172,6 +1172,9 @@ pub struct PaintSurface {

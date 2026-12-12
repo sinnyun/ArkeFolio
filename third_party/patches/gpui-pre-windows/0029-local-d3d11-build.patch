@@ -1,0 +1,103 @@
+Arke: local d3d11 build. See third_party/README.md.
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 505680bb369eecb86d4f8f0066ee6c07f8741699..090119bd3c58a1152cb7fc2f11ea8226be6293c1 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -13,7 +13,7 @@
+ edition = "2024"
+ name = "gpui-pre-windows"
+ version = "0.3.16"
+-build = false
++build = "build.rs"
+ publish = true
+ autolib = false
+ autobins = false
+@@ -35,19 +35,14 @@ zed-version = "0.1.0"
+ zed-rev = "344bcda06a42124147911e689684d48a8853ef6b"
+ 
+ [features]
+-d3d11 = ["dep:gpui_d3d11"]
+-default = [
+-    "gpui/default",
+-    "d3d11",
+-]
++# Arke keeps its patched D3D11 renderer in this crate.
++d3d11 = []
++default = ["gpui/default", "d3d11"]
+ screen-capture = [
+     "gpui/screen-capture",
+     "scap",
+ ]
+-test-support = [
+-    "gpui/test-support",
+-    "gpui_d3d11?/test-support",
+-]
++test-support = ["gpui/test-support"]
+ 
+ [lib]
+ name = "gpui_windows"
+@@ -55,13 +50,11 @@ path = "src/gpui_windows.rs"
+ doctest = false
+ 
+ [target.'cfg(target_os = "windows")'.dependencies.accesskit]
+-version = "0.25.2"
++version = "0.24.0"
+ features = ["enumn"]
+-package = "accesskit"
+ 
+ [target.'cfg(target_os = "windows")'.dependencies.accesskit_windows]
+-version = "0.35.2"
+-package = "accesskit_windows"
++version = "=0.35.3"
+ 
+ [target.'cfg(target_os = "windows")'.dependencies.anyhow]
+ version = "1.0.86"
+@@ -69,6 +62,9 @@ version = "1.0.86"
+ [target.'cfg(target_os = "windows")'.dependencies.dunce]
+ version = "1.0"
+ 
++[target.'cfg(target_os = "windows")'.dependencies.etagere]
++version = "0.2"
++
+ [target.'cfg(target_os = "windows")'.dependencies.futures]
+ version = "0.3.34"
+ 
+@@ -77,11 +73,6 @@ version = "=0.3.16"
+ default-features = false
+ package = "gpui-pre"
+ 
+-[target.'cfg(target_os = "windows")'.dependencies.gpui_d3d11]
+-version = "=0.3.16"
+-optional = true
+-package = "gpui-pre-d3d11"
+-
+ [target.'cfg(target_os = "windows")'.dependencies.gpui_util]
+ version = "=0.3.16"
+ package = "gpui-pre-util"
+@@ -170,9 +161,14 @@ features = [
+     "UI_Notifications",
+     "UI_ViewManagement",
+     "Wdk_System_SystemServices",
++    "Win32_Graphics_Direct3D11",
++    "Win32_Graphics_Direct3D_Fxc",
++    "Win32_Graphics_DirectComposition",
+     "Win32_Graphics_DirectManipulation",
+     "Win32_Graphics_DirectWrite",
+     "Win32_Graphics_Dwm",
++    "Win32_Graphics_Dxgi_Common",
++    "Win32_Graphics_Hlsl",
+     "Win32_Media",
+     "Win32_Security_Credentials",
+     "Win32_Storage_Packaging_Appx",
+@@ -198,8 +194,8 @@ version = "0.3"
+ [target.'cfg(target_os = "windows")'.dependencies.windows-registry]
+ version = "0.6.0"
+ 
+-[lints.cargo]
+-unused_dependencies = "allow"
++[target.'cfg(target_os = "windows")'.build-dependencies.windows-registry]
++version = "0.6.0"
+ 
+ [lints.clippy]
+ dbg_macro = "deny"

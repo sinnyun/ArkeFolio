@@ -622,7 +622,7 @@ pub fn open(
     };
     let view_state = Rc::clone(&state);
     let handle = cx
-        .open_window(options, move |_, cx| {
+        .open_window_sync(options, move |_, cx| {
             cx.new(|_| PopupView {
                 state: view_state,
                 content,

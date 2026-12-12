@@ -1,86 +1,74 @@
-Arke's changes to src/text_system/line_wrapper.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+Arke: src text system line wrapper rs. See third_party/README.md.
 
 diff --git a/src/text_system/line_wrapper.rs b/src/text_system/line_wrapper.rs
-index 1ee93d924d0bf9c0ffceb77914238727c23b091f..43db1947e08d497ade0b55bae54538d02ff9a598 100644
+index aa27e932109f5faa0ec08a301408a27d64ee35e0..8dd77fb8af8a10acfce68a413fdee3e0f4d81bdc 100644
 --- a/src/text_system/line_wrapper.rs
 +++ b/src/text_system/line_wrapper.rs
-@@ -377,20 +377,23 @@ impl LineWrapper {
-         if let Some(truncate_ix) =
-             self.should_truncate_line(&line, truncate_width, truncation_affix, truncate_from)
+@@ -340,12 +340,22 @@ impl LineWrapper {
+         if let Some(removed) =
+             self.truncation_range(&line, truncate_width, truncation_affix, truncate_from)
          {
--            let result = match truncate_from {
--                TruncateFrom::Start => SharedString::from(format!(
--                    "{truncation_affix}{}",
--                    &line[line.ceil_char_boundary(truncate_ix + 1)..]
--                )),
--                TruncateFrom::End => SharedString::from(format!(
--                    "{}{truncation_affix}",
--                    line[..truncate_ix]
--                        .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation())
--                )),
-+            let (result, affix) = match truncate_from {
-+                TruncateFrom::Start => {
-+                    let (removed, kept) = line.split_at(line.ceil_char_boundary(truncate_ix + 1));
-+                    let affix = directional_affix(kept, removed, truncation_affix, truncate_from);
-+                    (SharedString::from(format!("{affix}{kept}")), affix)
-+                }
-+                TruncateFrom::End => {
-+                    let kept = line[..truncate_ix]
-+                        .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation());
-+                    let removed = &line[kept.len()..];
-+                    let affix = directional_affix(kept, removed, truncation_affix, truncate_from);
-+                    (SharedString::from(format!("{kept}{affix}")), affix)
-+                }
-                 TruncateFrom::Middle => unreachable!("Middle truncation is handled above"),
-             };
-             let mut runs = runs.to_vec();
--            update_runs_after_truncation(&result, truncation_affix, &mut runs, truncate_from);
-+            update_runs_after_truncation(&result, &affix, &mut runs, truncate_from);
++            let kept = match truncate_from {
++                TruncateFrom::Start => &line[removed.end..],
++                _ => &line[..removed.start],
++            };
++            let affix = directional_affix(
++                kept,
++                &line[removed.clone()],
++                truncation_affix,
++                truncate_from,
++            );
+             let result = SharedString::from(format!(
+-                "{}{truncation_affix}{}",
++                "{}{affix}{}",
+                 &line[..removed.start],
+                 &line[removed.end..],
+             ));
+-            let runs = truncate_runs(runs, removed, truncation_affix, truncate_from);
++            let runs = truncate_runs(runs, removed, &affix, truncate_from);
              (result, Cow::Owned(runs))
          } else {
              (line, Cow::Borrowed(runs))
-@@ -453,14 +456,13 @@ impl LineWrapper {
+@@ -408,13 +418,11 @@ impl LineWrapper {
+                     // Newline on the last allowed line with real content
                      // below. Truncate here.
-                     let truncated = text[..truncate_ix]
-                         .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation());
+                     let truncated = trim_truncation_end(&text[..truncate_ix]);
 -                    let result = SharedString::from(format!("{truncated}{truncation_affix}"));
-+                    // What follows the newline is another paragraph, so the affix ends
-+                    // this one.
+-                    let runs = truncate_runs(
+-                        runs,
+-                        truncated.len()..text.len(),
+-                        truncation_affix,
+-                        TruncateFrom::End,
+-                    );
 +                    let affix =
 +                        directional_affix(truncated, "", truncation_affix, TruncateFrom::End);
 +                    let result = SharedString::from(format!("{truncated}{affix}"));
-                     let mut runs = runs.to_vec();
--                    update_runs_after_truncation(
--                        &result,
--                        truncation_affix,
--                        &mut runs,
--                        TruncateFrom::End,
--                    );
-+                    update_runs_after_truncation(&result, &affix, &mut runs, TruncateFrom::End);
++                    let runs =
++                        truncate_runs(runs, truncated.len()..text.len(), &affix, TruncateFrom::End);
                      return (result, Cow::Owned(runs));
                  }
  
-@@ -522,14 +524,12 @@ impl LineWrapper {
-                 if width > wrap_width {
-                     let truncated = text[..truncate_ix]
-                         .trim_end_matches(|c: char| c.is_whitespace() || c.is_ascii_punctuation());
--                    let result = SharedString::from(format!("{truncated}{truncation_affix}"));
-+                    let removed = &text[truncated.len()..];
-+                    let affix =
-+                        directional_affix(truncated, removed, truncation_affix, TruncateFrom::End);
-+                    let result = SharedString::from(format!("{truncated}{affix}"));
-                     let mut runs = runs.to_vec();
--                    update_runs_after_truncation(
--                        &result,
--                        truncation_affix,
--                        &mut runs,
--                        TruncateFrom::End,
--                    );
-+                    update_runs_after_truncation(&result, &affix, &mut runs, TruncateFrom::End);
-                     return (result, Cow::Owned(runs));
-                 }
+@@ -495,13 +503,15 @@ impl LineWrapper {
+ 
+             if line >= max_lines - 1 && width > wrap_width {
+                 let truncated = trim_truncation_end(&text[..truncate_ix]);
+-                let result = SharedString::from(format!("{truncated}{truncation_affix}"));
+-                let runs = truncate_runs(
+-                    runs,
+-                    truncated.len()..text.len(),
++                let affix = directional_affix(
++                    truncated,
++                    &text[truncated.len()..],
+                     truncation_affix,
+                     TruncateFrom::End,
+                 );
++                let result = SharedString::from(format!("{truncated}{affix}"));
++                let runs =
++                    truncate_runs(runs, truncated.len()..text.len(), &affix, TruncateFrom::End);
+                 return (result, Cow::Owned(runs));
              }
-@@ -583,6 +583,66 @@ fn width_for_char(
+         }
+@@ -574,6 +584,66 @@ fn width_for_char(
      }
  }
  
@@ -144,10 +132,10 @@ index 1ee93d924d0bf9c0ffceb77914238727c23b091f..43db1947e08d497ade0b55bae54538d0
 +    }
 +}
 +
- fn update_runs_after_truncation(
-     result: &str,
-     ellipsis: &str,
-@@ -1360,6 +1420,43 @@ mod tests {
+ fn truncate_runs(
+     runs: &[TextRun],
+     removed: Range<usize>,
+@@ -1421,6 +1491,51 @@ mod tests {
          );
      }
  
@@ -179,15 +167,23 @@ index 1ee93d924d0bf9c0ffceb77914238727c23b091f..43db1947e08d497ade0b55bae54538d0
 +            );
 +        }
 +        assert_eq!(directional_affix("ملف", "طويل", "", TruncateFrom::End), "");
-+        assert_eq!(directional_affix("ملف", "طويل", "…", TruncateFrom::Middle), "…");
++        assert_eq!(
++            directional_affix("ملف", "طويل", "…", TruncateFrom::Middle),
++            "…"
++        );
 +
 +        // The runs cover the mark, so the text's styles reach its end.
 +        let result = format!("ملف{rtl_end}");
-+        let mut runs = generate_test_runs(&["ملف طويل".len()]);
-+        update_runs_after_truncation(&result, rtl_end, &mut runs, TruncateFrom::End);
++        let runs = generate_test_runs(&["ملف طويل".len()]);
++        let runs = truncate_runs(
++            &runs,
++            "ملف".len().."ملف طويل".len(),
++            rtl_end,
++            TruncateFrom::End,
++        );
 +        assert_eq!(runs[0].len, result.len());
 +    }
 +
      #[test]
-     fn test_update_run_after_truncation_end() {
-         fn perform_test(result: &str, run_lens: &[usize], result_run_lens: &[usize]) {
+     fn test_truncate_runs_preserves_affix_style() {
+         let runs = [

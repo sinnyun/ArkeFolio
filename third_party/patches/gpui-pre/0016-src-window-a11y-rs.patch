@@ -1,10 +1,10 @@
 Arke's changes to src/window/a11y.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/window/a11y.rs b/src/window/a11y.rs
-index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abceea8e9ae7 100644
+index 0a00d435a8a9cbaad951166edaab8c59bbb71360..532f82ea542a155678906d41d354be1638df5378 100644
 --- a/src/window/a11y.rs
 +++ b/src/window/a11y.rs
-@@ -255,6 +255,13 @@ impl A11y {
+@@ -256,6 +256,13 @@ impl A11y {
          }
      }
  
@@ -18,7 +18,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
      pub(crate) fn set_active_descendant(&mut self, node_id: NodeId) {
          // The active descendant must be a descendant of the focused container,
          // not the focused node itself.
-@@ -279,6 +286,13 @@ impl A11y {
+@@ -280,6 +287,13 @@ impl A11y {
          self.nodes.begin_frame(self.window_title.as_ref());
      }
  
@@ -32,7 +32,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
      /// Finalize the tree and produce a [`TreeUpdate`] for the platform adapter.
      pub(crate) fn end_frame(&mut self, frame: debug::FrameDebugInfo) -> TreeUpdate {
          let update = self.nodes.finalize();
-@@ -383,6 +397,14 @@ pub(crate) struct A11yNodeBuilder {
+@@ -384,6 +398,14 @@ pub(crate) struct A11yNodeBuilder {
      /// pattern, which allows a focused container to act as if a descendant is
      /// focused.
      active_descendant: Option<NodeId>,
@@ -47,7 +47,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
      #[cfg(debug_assertions)]
      node_info: FxHashMap<NodeId, debug::NodeDebugInfo>,
  }
-@@ -396,11 +418,82 @@ impl A11yNodeBuilder {
+@@ -397,11 +419,82 @@ impl A11yNodeBuilder {
              seen_ids: FxHashSet::default(),
              focus: None,
              active_descendant: None,
@@ -130,7 +130,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
      /// Records provenance for a node already pushed this frame. Debug builds only.
      #[cfg(debug_assertions)]
      pub(crate) fn record_node_info(&mut self, id: NodeId, info: debug::NodeDebugInfo) {
-@@ -476,6 +569,8 @@ impl A11yNodeBuilder {
+@@ -477,6 +570,8 @@ impl A11yNodeBuilder {
          self.ids_stack.clear();
          self.nodes_stack.clear();
          self.seen_ids.clear();
@@ -139,7 +139,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
          #[cfg(debug_assertions)]
          self.node_info.clear();
          let mut root_node = accesskit::Node::new(accesskit::Role::Window);
-@@ -487,6 +582,7 @@ impl A11yNodeBuilder {
+@@ -488,6 +583,7 @@ impl A11yNodeBuilder {
          self.nodes_stack.push(root_node);
          self.focus = None;
          self.active_descendant = None;
@@ -147,7 +147,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
      }
  
      /// Returns whether a node with the given ID has been pushed in this frame.
-@@ -560,6 +656,16 @@ impl A11yNodeBuilder {
+@@ -561,6 +657,16 @@ impl A11yNodeBuilder {
                  self.all_nodes.push((id, node));
              }
          }
@@ -164,7 +164,7 @@ index 5b63821232a73dcdcac5bb7c402b7b31645982e1..477fccbaa820cf9a0c7f465f93b9abce
  
          let focus = match self.active_descendant {
              Some(id) if self.has_node(id) => id,
-@@ -902,4 +1008,117 @@ mod tests {
+@@ -903,4 +1009,117 @@ mod tests {
          let update = a11y.end_frame(Default::default());
          assert_eq!(update.focus, a);
      }

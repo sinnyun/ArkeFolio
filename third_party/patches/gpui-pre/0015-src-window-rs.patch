@@ -1,10 +1,10 @@
 Arke's changes to src/window.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/window.rs b/src/window.rs
-index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb15cdc0b6f 100644
+index 929e5bf5fcedd94c4e673f942075d7f3b32e3b9d..c1bc23c2a20a4220c73879bde12a3eda5001f126 100644
 --- a/src/window.rs
 +++ b/src/window.rs
-@@ -3081,6 +3081,16 @@ impl Window {
+@@ -3307,6 +3307,16 @@ impl Window {
          self.invalidator.wake_platform();
      }
  
@@ -21,7 +21,7 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
      /// Schedule a frame to be drawn on the next animation frame.
      ///
      /// This is useful for elements that need to animate continuously, such as a video player or an animated GIF.
-@@ -4087,6 +4097,16 @@ impl Window {
+@@ -4388,6 +4398,16 @@ impl Window {
          self.a11y.sync_active_flag();
          if self.a11y.is_active() {
              self.a11y.begin_frame();
@@ -38,7 +38,7 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
          }
  
          let _inspector_width: Pixels = rems(30.0).to_pixels(self.rem_size());
-@@ -5665,6 +5685,26 @@ impl Window {
+@@ -5991,6 +6011,26 @@ impl Window {
          });
      }
  
@@ -64,4 +64,4 @@ index 775021f3d0d9834ee8363d7e7a317af0f8535ddc..1ee693c930ca1665ad86d23024e0acb1
 +
      /// Removes an image from the sprite atlas.
      pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
-         for frame_index in 0..data.frame_count() {
+         self.image_atlas_cache.request_drop(

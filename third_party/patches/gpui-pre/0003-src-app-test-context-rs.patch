@@ -1,7 +1,7 @@
 Arke's changes to src/app/test_context.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/app/test_context.rs b/src/app/test_context.rs
-index df3cce6f7607b2e231192998bd06061cb4543b68..98179d067ca5d893009d7921e4508758bcb85e95 100644
+index 2a48c82887d932ea6517152502a32b46ee8f391a..97d5d18bafef29f97069fccdd663e83b56e521ea 100644
 --- a/src/app/test_context.rs
 +++ b/src/app/test_context.rs
 @@ -232,6 +232,11 @@ impl TestAppContext {
@@ -16,7 +16,7 @@ index df3cce6f7607b2e231192998bd06061cb4543b68..98179d067ca5d893009d7921e4508758
      /// Returns the number of active idle sleep prevention tokens.
      pub fn active_idle_sleep_preventions(&self) -> usize {
          self.test_platform.active_idle_sleep_preventions()
-@@ -481,6 +486,11 @@ impl TestAppContext {
+@@ -486,6 +491,11 @@ impl TestAppContext {
          self.test_window(window_handle).simulate_resize(size);
      }
  
@@ -28,7 +28,7 @@ index df3cce6f7607b2e231192998bd06061cb4543b68..98179d067ca5d893009d7921e4508758
      /// Simulates a change in whether the platform is presenting the window.
      pub fn simulate_window_visibility_change(
          &self,
-@@ -491,6 +501,22 @@ impl TestAppContext {
+@@ -496,6 +506,22 @@ impl TestAppContext {
              .simulate_visibility_change(visibility);
      }
  
@@ -51,7 +51,7 @@ index df3cce6f7607b2e231192998bd06061cb4543b68..98179d067ca5d893009d7921e4508758
      /// Simulates the platform changing how the window is decorated.
      pub fn simulate_window_decorations_change(
          &self,
-@@ -1023,11 +1049,38 @@ impl VisualTestContext {
+@@ -1041,11 +1067,38 @@ impl VisualTestContext {
          })
      }
  

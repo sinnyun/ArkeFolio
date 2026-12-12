@@ -1,10 +1,10 @@
 Arke's changes to src/platform.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/platform.rs b/src/platform.rs
-index 154e5f62471950f0863c1bf8eb6dcc57afbb7c26..4533e08fc6546b3e63f4c1d5e7df6479ce184bbd 100644
+index 4e9774dd1fb4180ce5851d8f2c0204e845881811..4ab4afd498f2f83e6e17b691b1d22f08793cfe84 100644
 --- a/src/platform.rs
 +++ b/src/platform.rs
-@@ -621,6 +621,14 @@ pub trait Platform: 'static {
+@@ -628,6 +628,14 @@ pub trait Platform: 'static {
  
      fn should_auto_hide_scrollbars(&self) -> bool;
  
@@ -19,7 +19,7 @@ index 154e5f62471950f0863c1bf8eb6dcc57afbb7c26..4533e08fc6546b3e63f4c1d5e7df6479
      fn read_from_clipboard(&self) -> Option<ClipboardItem>;
      fn write_to_clipboard(&self, item: ClipboardItem);
  
-@@ -1663,6 +1671,13 @@ pub trait PlatformTextSystem: Send + Sync {
+@@ -1703,6 +1711,13 @@ pub trait PlatformTextSystem: Send + Sync {
      fn glyph_dilation_for_color(&self, _color: Hsla) -> u8 {
          0
      }
@@ -33,7 +33,7 @@ index 154e5f62471950f0863c1bf8eb6dcc57afbb7c26..4533e08fc6546b3e63f4c1d5e7df6479
  }
  
  #[expect(missing_docs)]
-@@ -3006,6 +3021,9 @@ pub enum WindowBackgroundAppearance {
+@@ -3094,6 +3109,9 @@ pub enum WindowBackgroundAppearance {
      MicaBackdrop,
      /// The Mica Alt backdrop material, supported on Windows 11.
      MicaAltBackdrop,

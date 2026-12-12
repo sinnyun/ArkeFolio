@@ -1,10 +1,10 @@
 Arke's changes to Cargo.toml. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/Cargo.toml b/Cargo.toml
-index c23d6ac98229403f4883573301685e9da4bfd515..1d835508542adb289be9b5dcc9ad572eb1c3df26 100644
+index 56b41655c76f7e53f79f2816d2a134488b647a66..505680bb369eecb86d4f8f0066ee6c07f8741699 100644
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -81,20 +81,14 @@ package = "gpui-pre-util"
+@@ -88,20 +88,14 @@ package = "gpui-pre-util"
  
  [target.'cfg(target_os = "windows")'.dependencies.image]
  version = "0.25.1"

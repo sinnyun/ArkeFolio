@@ -1,10 +1,10 @@
 Arke's changes to src/text_system.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/text_system.rs b/src/text_system.rs
-index 0b75b980e6e440682a78db3e8b8ef94d71189026..e4cefbe42cdc800b5c2e8c1891837c8a3fe9e6cc 100644
+index 90eb72a0a72c3205084932a519f7b37cb9d226fb..d5e25658775b71e35f2e113a744e713807edf1a0 100644
 --- a/src/text_system.rs
 +++ b/src/text_system.rs
-@@ -306,6 +306,30 @@ impl TextSystem {
+@@ -309,6 +309,30 @@ impl TextSystem {
          Ok(())
      }
  

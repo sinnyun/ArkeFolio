@@ -5,7 +5,7 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use collections::HashMap;
+use gpui_util::collections::FxHashMap as HashMap;
 use gpui_util::{ResultExt, maybe};
 use parking_lot::{RwLock, RwLockUpgradableReadGuard};
 use smallvec::SmallVec;
@@ -478,10 +478,7 @@ impl DirectWriteState {
             let segment_layout =
                 self.layout_line_without_separators(components, segment, font_size, &segment_runs)?;
             for mut run in segment_layout.runs {
-                for glyph in &mut run.glyphs {
-                    glyph.index += text_offset;
-                    glyph.position.x += layout.width;
-                }
+                run.glyphs.translate(text_offset, layout.width);
                 if let Some(last) = layout.runs.last_mut()
                     && last.font_id == run.font_id
                 {
@@ -1353,7 +1350,10 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 context.width = context.width.max(metrics.left + metrics.width);
             }
             if !glyphs.is_empty() {
-                context.runs.push(ShapedRun { font_id, glyphs });
+                context.runs.push(ShapedRun {
+                    font_id,
+                    glyphs: gpui::ShapedGlyphs::from_vec(glyphs),
+                });
             }
         } else {
             let color_font = unsafe { font_face.IsColorFont().as_bool() };
@@ -1429,7 +1429,10 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                     .unwrap_or(std::cmp::Ordering::Equal)
             });
             context.width = context.width.max(run_right);
-            context.runs.push(ShapedRun { font_id, glyphs });
+            context.runs.push(ShapedRun {
+                font_id,
+                glyphs: gpui::ShapedGlyphs::from_vec(glyphs),
+            });
         }
         Ok(())
     }
@@ -2098,7 +2101,7 @@ mod tests {
                     font_id,
                 }],
             );
-            let glyphs = layout.runs.iter().flat_map(|run| &run.glyphs);
+            let glyphs = layout.runs.iter().flat_map(|run| run.glyphs.iter());
             let positions = glyphs.clone().map(|glyph| glyph.position.x);
             assert!(
                 positions.clone().is_sorted(),
@@ -2198,7 +2201,11 @@ mod tests {
             )?;
             assert_eq!(lines.len(), 1, "{text:?}");
             let line = &lines[0];
-            assert_eq!(line.wrap_boundaries.len(), 1, "{text:?} is not on two lines");
+            assert_eq!(
+                line.wrap_boundaries.len(),
+                1,
+                "{text:?} is not on two lines"
+            );
             let layout = &line.unwrapped_layout;
             let glyphs: Vec<_> = layout
                 .runs
@@ -2252,7 +2259,10 @@ mod tests {
                     assert_eq!(rightmost.index, 0, "{text:?}: row 0 doesn't start the name");
                 } else {
                     // The ellipsis ends the second row, at its left.
-                    assert_eq!(leftmost.index, ellipsis_ix, "{text:?}: the ellipsis isn't last");
+                    assert_eq!(
+                        leftmost.index, ellipsis_ix,
+                        "{text:?}: the ellipsis isn't last"
+                    );
                 }
             }
         }

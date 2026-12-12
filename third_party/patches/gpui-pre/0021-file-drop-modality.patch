@@ -1,0 +1,20 @@
+Treat external file drag events as pointer input after typing.
+
+diff --git a/src/window.rs b/src/window.rs
+index f8b6a27d07bf8d5b3fdbcfbcca0f799e28dc0b45..41af011f3a44a8c9958b595ac38fdde1480f7e43 100644
+--- a/src/window.rs
++++ b/src/window.rs
+@@ -6624,6 +6624,13 @@ impl Window {
+         self.last_input_modality = match &event {
+             PlatformInput::KeyDown(_) => InputModality::Keyboard,
+             PlatformInput::MouseMove(_) | PlatformInput::MouseDown(_) => InputModality::Mouse,
++            // A drag from another program moves the pointer too, without mouse moves of this
++            // window's own: else a drop right after typing hovers nothing and lands nowhere.
++            PlatformInput::FileDrop(
++                FileDropEvent::Entered { .. }
++                | FileDropEvent::Pending { .. }
++                | FileDropEvent::Submit { .. },
++            ) => InputModality::Mouse,
+             PlatformInput::Touch(_) => InputModality::Touch,
+             _ => self.last_input_modality,
+         };

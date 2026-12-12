@@ -1,10 +1,10 @@
 Changes not in any patch yet: move each into the patch it belongs to (third_party/README.md).
 
 diff --git a/src/platform.rs b/src/platform.rs
-index 4533e08fc6546b3e63f4c1d5e7df6479ce184bbd..02508190a4bcbdad910f6f13995a2cb198f4c233 100644
+index 4ab4afd498f2f83e6e17b691b1d22f08793cfe84..04d03075f0026c75aee1a167d2134cc5e5e1aae4 100644
 --- a/src/platform.rs
 +++ b/src/platform.rs
-@@ -1372,6 +1372,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+@@ -1379,6 +1379,14 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
      fn on_display_changed(&self, callback: Box<dyn FnMut()>);
      fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>);
      fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>);
@@ -20,10 +20,10 @@ index 4533e08fc6546b3e63f4c1d5e7df6479ce184bbd..02508190a4bcbdad910f6f13995a2cb1
  
      /// Adds a platform view beneath the window's rendered content, hidden
 diff --git a/src/platform/test/window.rs b/src/platform/test/window.rs
-index 67948e6a60ac90f7849e5939bce1fc5440c4cb30..db9958d1c6f67399d5e57dc5a6774ff6eecde851 100644
+index 12002fb31785ce927d4ca59a5ec0b2112d21db71..cbaf768503674707953c2ccd8afb9a9c3ee51878 100644
 --- a/src/platform/test/window.rs
 +++ b/src/platform/test/window.rs
-@@ -32,7 +32,7 @@ pub(crate) struct TestWindowState {
+@@ -33,7 +33,7 @@ pub(crate) struct TestWindowState {
      renderer: Option<Box<dyn PlatformHeadlessRenderer>>,
      pub(crate) should_close_handler: Option<Box<dyn FnMut() -> bool>>,
      close_callback: Option<Box<dyn FnOnce()>>,
@@ -32,7 +32,7 @@ index 67948e6a60ac90f7849e5939bce1fc5440c4cb30..db9958d1c6f67399d5e57dc5a6774ff6
      attached_native_views: Rc<Cell<usize>>,
      focused_native_view: Option<NativeViewId>,
      hit_test_native_view_callback: Option<Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>>,
-@@ -663,7 +663,9 @@ impl PlatformWindow for TestWindow {
+@@ -660,7 +660,9 @@ impl PlatformWindow for TestWindow {
          self.0.lock().close_callback = Some(callback);
      }
  
@@ -44,10 +44,10 @@ index 67948e6a60ac90f7849e5939bce1fc5440c4cb30..db9958d1c6f67399d5e57dc5a6774ff6
      }
  
 diff --git a/src/window.rs b/src/window.rs
-index 1ee693c930ca1665ad86d23024e0acb15cdc0b6f..fd15daeb00586c7a622f79abd50a145e7852c55d 100644
+index c1bc23c2a20a4220c73879bde12a3eda5001f126..a3360f91bfe054f797592b7daa6384177815f69f 100644
 --- a/src/window.rs
 +++ b/src/window.rs
-@@ -2318,6 +2318,30 @@ impl Window {
+@@ -2547,6 +2547,30 @@ impl Window {
                      .unwrap_or(None)
              })
          });

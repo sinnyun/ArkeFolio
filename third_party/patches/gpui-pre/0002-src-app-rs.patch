@@ -1,19 +1,19 @@
 Arke's changes to src/app.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
 
 diff --git a/src/app.rs b/src/app.rs
-index 9e64eae739f6d6296e759c31d0e4f950e25debf7..b3f405f87c6f51394038249f0add080455265793 100644
+index 838cc40e94d443b6020655b7d55c7ae68186bbee..6b2e6afde21fb1c69e2df3a6a1f33c1243fbe987 100644
 --- a/src/app.rs
 +++ b/src/app.rs
-@@ -53,7 +53,7 @@ use crate::{
+@@ -58,7 +58,7 @@ use crate::{
      Menu, MenuItem, MissingGlyph, OwnedMenu, PathPromptOptions, Pixels, Platform, PlatformDisplay,
      PlatformKeyboardLayout, PlatformKeyboardMapper, Point, PowerMode, Priority, PromptBuilder,
      PromptButton, PromptHandle, PromptLevel, Render, RenderImage, RenderablePromptHandle,
 -    Reservation, ScreenCaptureSource, SharedString, SubscriberSet, Subscription, SvgRenderer,
 +    Reservation, ScreenCaptureSource, SharedString, Size, SubscriberSet, Subscription, SvgRenderer,
      SystemNotification, SystemNotificationResponse, Task, TextRenderingMode, TextSystem,
-     ThermalState, Window, WindowAppearance, WindowBounds, WindowButtonLayout, WindowHandle,
-     WindowId, WindowInvalidator, WindowingRequest,
-@@ -1385,6 +1385,12 @@ impl App {
+     ThermalState, Window, WindowAppearance, WindowButtonLayout, WindowHandle, WindowId,
+     WindowInvalidator, WindowingRequest,
+@@ -1492,6 +1492,12 @@ impl App {
          self.platform.graphical_environment()
      }
  
@@ -26,7 +26,7 @@ index 9e64eae739f6d6296e759c31d0e4f950e25debf7..b3f405f87c6f51394038249f0add0804
      /// Returns the current policy for hiding the cursor in response to
      /// keyboard input.
      pub fn cursor_hide_mode(&self) -> CursorHideMode {
-@@ -2172,6 +2178,12 @@ impl App {
+@@ -2322,6 +2328,12 @@ impl App {
          self.platform.should_auto_hide_scrollbars()
      }
  

@@ -1,8 +1,8 @@
 diff --git a/src/window.rs b/src/window.rs
-index 2e4c13f6149dedde441280460376acb0d22d1b5b..95f44ce62d090ae6ded64e282fb9c27463b70aa1 100644
+index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..a889f6e9e55e6f2649c420795e1a66a7cae25d49 100644
 --- a/src/window.rs
 +++ b/src/window.rs
-@@ -708,7 +708,11 @@ impl WindowsWindow {
+@@ -589,7 +589,11 @@ impl WindowsWindow {
              retrieve_window_placement(hwnd, display, params.bounds, &this.state.border_offset)?;
          if params.show {
              let mut placement = placement;

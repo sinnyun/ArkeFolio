@@ -1,0 +1,95 @@
+Share upstream activation callbacks with Arke test actions and track window moves.
+
+diff --git a/src/platform/test/window.rs b/src/platform/test/window.rs
+index cbaf768503674707953c2ccd8afb9a9c3ee51878..cc7ba9e802f4e3ea84a7ecd161e8d3c9713efd03 100644
+--- a/src/platform/test/window.rs
++++ b/src/platform/test/window.rs
+@@ -33,7 +33,8 @@ pub(crate) struct TestWindowState {
+     renderer: Option<Box<dyn PlatformHeadlessRenderer>>,
+     pub(crate) should_close_handler: Option<Box<dyn FnMut() -> bool>>,
+     close_callback: Option<Box<dyn FnOnce()>>,
+-    hit_test_window_control_callback: Option<Box<dyn FnMut(Point<Pixels>) -> Option<WindowControlArea>>>,
++    hit_test_window_control_callback:
++        Option<Box<dyn FnMut(Point<Pixels>) -> Option<WindowControlArea>>>,
+     attached_native_views: Rc<Cell<usize>>,
+     focused_native_view: Option<NativeViewId>,
+     hit_test_native_view_callback: Option<Box<dyn FnMut(Point<Pixels>) -> Option<NativeViewId>>>,
+@@ -67,6 +68,7 @@ pub(crate) struct TestWindowState {
+     decorations: Decorations,
+     external_drag_files: Vec<(PathBuf, bool)>,
+     start_external_drag_result: bool,
++    window_moves: usize,
+ }
+ 
+ #[derive(Clone)]
+@@ -167,8 +169,33 @@ impl TestWindow {
+             decorations: Decorations::default(),
+             external_drag_files: Vec::new(),
+             start_external_drag_result: false,
++            window_moves: 0,
+         })))
+     }
++
++    /// Simulates an assistive technology, such as a screen reader, connecting to this window.
++    /// From the next frame on, the window builds its accessibility tree.
++    pub fn simulate_a11y_activation(&self) {
++        self.simulate_accessibility_activation();
++    }
++
++    /// Simulates the assistive technology disconnecting.
++    pub fn simulate_a11y_deactivation(&self) {
++        let callbacks = self.0.lock().a11y_callbacks.take();
++        if let Some(a11y) = callbacks {
++            (a11y.deactivation)();
++            self.0.lock().a11y_callbacks = Some(a11y);
++        }
++    }
++
++    /// Simulates the assistive technology asking for an action, such as a click.
++    pub fn simulate_a11y_action(&self, request: accesskit::ActionRequest) {
++        let callbacks = self.0.lock().a11y_callbacks.take();
++        if let Some(a11y) = callbacks {
++            (a11y.action)(request);
++            self.0.lock().a11y_callbacks = Some(a11y);
++        }
++    }
+     pub fn simulate_close(&self) {
+         let callback = self.0.lock().close_callback.take();
+         if let Some(callback) = callback {
+@@ -393,6 +420,11 @@ impl TestWindow {
+         self.0.lock().external_drag_files.clone()
+     }
+ 
++    /// How many times the window asked the platform to start moving it ([`Window::start_window_move`]).
++    pub fn window_moves(&self) -> usize {
++        self.0.lock().window_moves
++    }
++
+     pub fn set_start_external_drag_result(&self, result: bool) {
+         self.0.lock().start_external_drag_result = result;
+     }
+@@ -660,9 +692,13 @@ impl PlatformWindow for TestWindow {
+         self.0.lock().close_callback = Some(callback);
+     }
+ 
+-    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {}
++    fn on_hit_test_window_control(&self, _callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
++    }
+ 
+-    fn on_hit_test_window_control_at(&self, callback: Box<dyn FnMut(Point<Pixels>) -> Option<WindowControlArea>>) {
++    fn on_hit_test_window_control_at(
++        &self,
++        callback: Box<dyn FnMut(Point<Pixels>) -> Option<WindowControlArea>>,
++    ) {
+         self.0.lock().hit_test_window_control_callback = Some(callback);
+     }
+ 
+@@ -751,7 +787,7 @@ impl PlatformWindow for TestWindow {
+     }
+ 
+     fn start_window_move(&self) {
+-        unimplemented!()
++        self.0.lock().window_moves += 1;
+     }
+ 
+     fn can_start_external_drag(&self) -> bool {

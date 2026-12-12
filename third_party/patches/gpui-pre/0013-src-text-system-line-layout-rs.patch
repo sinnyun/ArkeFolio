@@ -1,41 +1,10 @@
-Arke's changes to src/text_system/line_layout.rs. (First export: one patch per file. Regroup them by change, see third_party/README.md.)
+Arke: src text system line layout rs. See third_party/README.md.
 
 diff --git a/src/text_system/line_layout.rs b/src/text_system/line_layout.rs
-index 21fadbe58d2f3578c4bd8db83d8f437c5f83ae3f..df872720be7c75c567b881f469e960cd12e57452 100644
+index 5f586d1a9dde7a48af504c511aed124368e96a0c..bcabb6343375480648a83c70dcda862ae720a60c 100644
 --- a/src/text_system/line_layout.rs
 +++ b/src/text_system/line_layout.rs
-@@ -144,18 +144,24 @@ impl LineLayout {
-         let mut right_runs = Vec::new();
- 
-         for run in &self.runs {
--            let split_pos = run.glyphs.partition_point(|g| g.index < byte_index);
-+            // Glyphs of right-to-left text are in visual order, so their byte
-+            // indices are not necessarily ascending; test each glyph rather than
-+            // binary searching for a split position.
-+            let (left_glyphs, right_glyphs): (Vec<_>, Vec<_>) = run
-+                .glyphs
-+                .iter()
-+                .partition(|glyph| glyph.index < byte_index);
- 
--            if split_pos > 0 {
-+            if !left_glyphs.is_empty() {
-                 left_runs.push(ShapedRun {
-                     font_id: run.font_id,
--                    glyphs: run.glyphs[..split_pos].to_vec(),
-+                    glyphs: left_glyphs.into_iter().cloned().collect(),
-                 });
-             }
- 
--            if split_pos < run.glyphs.len() {
--                let right_glyphs = run.glyphs[split_pos..]
--                    .iter()
-+            if !right_glyphs.is_empty() {
-+                let right_glyphs = right_glyphs
-+                    .into_iter()
-                     .map(|g| ShapedGlyph {
-                         id: g.id,
-                         position: point(g.position.x - x_offset, g.position.y),
-@@ -290,12 +296,191 @@ impl LineLayout {
+@@ -469,12 +469,191 @@ impl LineLayout {
  
          boundaries
      }
@@ -190,7 +159,7 @@ index 21fadbe58d2f3578c4bd8db83d8f437c5f83ae3f..df872720be7c75c567b881f469e960cd
 +                        runs.extend(current.take());
 +                        current = Some(ShapedRun {
 +                            font_id: *font_id,
-+                            glyphs: vec![glyph],
++                            glyphs: ShapedGlyphs::from_vec(vec![glyph]),
 +                        });
 +                    }
 +                }
@@ -228,7 +197,7 @@ index 21fadbe58d2f3578c4bd8db83d8f437c5f83ae3f..df872720be7c75c567b881f469e960cd
      pub unwrapped_layout: Arc<LineLayout>,
  
      /// The boundaries at which the line was wrapped
-@@ -633,15 +818,28 @@ impl LineLayoutCache {
+@@ -836,15 +1015,28 @@ impl LineLayoutCache {
              drop(state);
              let text = SharedString::from(text);
              let unwrapped_layout = self.layout_line::<&SharedString>(&text, font_size, runs, None);
@@ -266,7 +235,7 @@ index 21fadbe58d2f3578c4bd8db83d8f437c5f83ae3f..df872720be7c75c567b881f469e960cd
              };
              let layout = Arc::new(WrappedLineLayout {
                  unwrapped_layout,
-@@ -967,6 +1165,135 @@ mod tests {
+@@ -1248,6 +1440,135 @@ mod tests {
          }
      }
  
