@@ -381,6 +381,8 @@ const MENU_KEYS: &[&str] = &[
 ];
 
 pub(crate) struct Workspace {
+    // 嵌入会话内的所有窗格共用缓存，不把宿主文件服务挂到 GPUI 全局。
+    session_media: Option<Entity<crate::media::MediaStore>>,
     services: Services,
     tabs: Vec<Tab>,
     pub(crate) active: usize,
@@ -492,10 +494,6 @@ impl Workspace {
 }
 
 impl Workspace {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "one initializer per field of the window's state"
-    )]
     pub(crate) fn new(
         services: Services,
         start_path: PathBuf,
@@ -506,6 +504,28 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        Self::create(
+            services,
+            start_path,
+            Some(start_default),
+            restore,
+            bench,
+            started_at,
+            window,
+            cx,
+        )
+    }
+
+    pub(crate) fn embedded(
+        services: Services,
+        path: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::create(services, path, None, None, None, Instant::now(), window, cx)
+    }
+
+    fn window_hooks(window: &mut Window, cx: &mut Context<Self>) -> [Subscription; 5] {
         // Mode priority: ARKE_THEME (for screenshots and tests), then settings, then system.
         apply_theme(window, cx);
         let appearance =
@@ -610,10 +630,36 @@ impl Workspace {
                 }
             }
         });
+        let bounds = cx.observe_window_bounds(window, |this: &mut Self, window, cx| {
+            this.remember_bounds(window, cx);
+        });
+        [appearance, activation, menu_keys, focus_lost, bounds]
+    }
+
+    fn create(
+        services: Services,
+        start_path: PathBuf,
+        standalone: Option<bool>,
+        restore: Option<crate::settings::Session>,
+        bench: Option<Bench>,
+        started_at: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        let session_media = standalone
+            .is_none()
+            .then(|| cx.new(|cx| crate::media::MediaStore::new(services.clone(), cx)));
+        let [appearance, activation, menu_keys, focus_lost, bounds] = if standalone.is_some() {
+            Self::window_hooks(window, cx)
+        } else {
+            std::array::from_fn(|_| Subscription::new(|| {}))
+        };
         // Repaint when settings change (pins, favorites, tab layout, ...).
         let store = SettingsStore::global(cx);
         let settings = cx.observe_in(&store, window, |this: &mut Self, store, window, cx| {
-            this.sync_look(window, cx);
+            if this.session_media.is_none() {
+                this.sync_look(window, cx);
+            }
             this.start_from_settings(&store, window, cx);
             this.sync_nav_buttons(cx);
             cx.notify();
@@ -626,15 +672,12 @@ impl Workspace {
                 | Stores::ADMIN_PROGRAMS,
             cx,
         );
-        // Remember window position and size once moving or resizing settles.
-        let bounds = cx.observe_window_bounds(window, |this: &mut Self, window, cx| {
-            this.remember_bounds(window, cx);
-        });
         // The sidebar's state is its own; what it asks of the window comes as events.
         let this_ws = cx.entity().downgrade();
         let sidebar = cx.new(|cx| sidebar::Sidebar::new(this_ws, cx));
         let sidebar_events = cx.subscribe_in(&sidebar, window, Self::on_sidebar_event);
         let mut this = Self {
+            session_media,
             closed: Vec::new(),
             services,
             tabs: Vec::new(),
@@ -650,7 +693,7 @@ impl Workspace {
             dialogs: dialogs::Dialogs::default(),
             saved: saved::Saved::new(),
             pages: pages::Pages::default(),
-            startup: if start_default {
+            startup: if standalone == Some(true) {
                 Startup::Default
             } else {
                 Startup::Done
@@ -758,7 +801,19 @@ impl Workspace {
             .and_then(|tab| tab.panes.get(tab.active_pane))
             .map(|pane| Arc::clone(&pane.view.read(cx).places));
         let view = cx.new(|cx| {
-            let mut explorer = Explorer::new(services, path, bench, started_at, window, cx);
+            let mut explorer = if let Some(media) = &self.session_media {
+                Explorer::with_media(
+                    services,
+                    path,
+                    bench,
+                    started_at,
+                    Some(media.clone()),
+                    window,
+                    cx,
+                )
+            } else {
+                Explorer::new(services, path, bench, started_at, window, cx)
+            };
             if let Some(known) = known {
                 explorer.places = known;
             }

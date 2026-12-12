@@ -28,8 +28,10 @@ impl Render for Workspace {
         // Only the first frame times the start.
         let start_clock = std::mem::take(&mut self.start_clock);
         self.last_viewport_width = window.viewport_size().width;
-        self.sync_window_title(window, cx);
-        self.publish_api_state(window, cx);
+        if self.session_media.is_none() {
+            self.sync_window_title(window, cx);
+            self.publish_api_state(window, cx);
+        }
         self.drop_stale_menu();
         // Tooltips stay hidden under a menu and while the layout editor is open (its layer
         // takes the pointer, so a tooltip shown as it opened would never go).
@@ -67,9 +69,11 @@ impl Render for Workspace {
         self.welcome_follow_navigation(cx);
         // Once the pages followed the navigation: what the tab shows now is settled.
         self.keys_follow_content(window, cx);
-        Self::whats_new_on_startup(window, cx);
-        Self::welcome_on_startup(window, cx);
-        self.save_session_if_changed(window, cx);
+        if self.session_media.is_none() {
+            Self::whats_new_on_startup(window, cx);
+            Self::welcome_on_startup(window, cx);
+            self.save_session_if_changed(window, cx);
+        }
         self.refresh_compare(cx);
         let horizontal = Self::horizontal_tabs(cx);
         // The tabs on top and every section hidden: the sidebar has nothing to show, and its

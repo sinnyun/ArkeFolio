@@ -795,9 +795,14 @@ pub(crate) fn revoke_insecure_http(remotes: &Remotes, path: &Path, cx: &mut gpui
 /// A hub for tests: keys in memory, nothing remembered, no HTTP.
 #[cfg(test)]
 pub(crate) fn test_remotes() -> Arc<Remotes> {
+    local_remotes(std::env::temp_dir().join(format!("arke-test-remote-{}", std::process::id())))
+}
+
+/// An embedded local workspace never loads saved credentials or probes devices.
+pub(crate) fn local_remotes(cache_dir: PathBuf) -> Arc<Remotes> {
     Remotes::new(arke_remote::RemotesConfig {
         known_hosts: None,
-        cache_dir: std::env::temp_dir().join(format!("arke-test-remote-{}", std::process::id())),
+        cache_dir,
         secrets: Arc::new(arke_remote::creds::NoSecrets),
         transport: Arc::new(NoHttp),
         portable: Arc::new(arke_remote::mtp::NoDevices),

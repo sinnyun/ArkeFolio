@@ -1223,15 +1223,27 @@ pub(crate) use crate::platform::spawn_thread;
 pub(crate) const HISTORY_MENU_MAX: usize = 15;
 
 impl Explorer {
-    #[expect(
-        clippy::too_many_lines,
-        reason = "Many fields, each needing an initial value; splitting this up would read worse"
-    )]
     pub(crate) fn new(
         services: Services,
         start_path: PathBuf,
         bench: Option<Bench>,
         started_at: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Self::with_media(services, start_path, bench, started_at, None, window, cx)
+    }
+
+    #[expect(
+        clippy::too_many_lines,
+        reason = "Many fields, each needing an initial value; splitting this up would read worse"
+    )]
+    pub(crate) fn with_media(
+        services: Services,
+        start_path: PathBuf,
+        bench: Option<Bench>,
+        started_at: Instant,
+        session_media: Option<Entity<MediaStore>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -1241,7 +1253,8 @@ impl Explorer {
         let input_focus = path_input.read(cx).focus_handle(cx);
         let filter_input = cx.new(|cx| TextInput::new(t!("filter.placeholder").to_string(), cx));
         // Thumbnail and system icon cache is shared app-wide; repaint when new images load.
-        let media = MediaStore::global(&services, cx);
+        let embedded = session_media.is_some();
+        let media = session_media.unwrap_or_else(|| MediaStore::global(&services, cx));
         let settings = SettingsStore::global(cx);
         let folder_views = crate::folder_views::FolderViewStore::global(cx);
         let preview =
@@ -1277,7 +1290,9 @@ impl Explorer {
         ));
 
         let list_focus = cx.focus_handle();
-        window.focus(&list_focus, cx);
+        if !embedded {
+            window.focus(&list_focus, cx);
+        }
         // A composition in the list ends with its keyboard (a click elsewhere).
         subscriptions.push(cx.on_blur(&list_focus, window, |this, _window, cx| {
             if this.list_ime.clear() {

@@ -70,6 +70,8 @@ mod cli;
 mod cloud_places;
 mod commands;
 mod crashlog;
+mod embedded;
+pub use embedded::{EmbeddedAssets, embedded_workspace};
 mod explorer;
 mod external;
 mod finish_first;
