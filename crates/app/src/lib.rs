@@ -294,6 +294,8 @@ fn app_main(mut args: Args) {
     if run_shell_host() || run_thumb_host() || run_video_host() {
         return;
     }
+    #[cfg(windows)]
+    shell_host::enable_standalone();
     // Launched by the old version (auto-update): wait for it to exit before taking over residency.
     update::wait_for_previous(&text_args());
     let started_at = Instant::now();

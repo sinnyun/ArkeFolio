@@ -1143,12 +1143,21 @@ const SPAWN_RETRY_AFTER: Duration = Duration::from_secs(30);
 /// High 32 bits of the session for menus read inside Arke's process.
 const IN_PROCESS: u64 = 0;
 
+// 只有独立版入口能处理 --shell-host。嵌入时当前可执行文件属于外部宿主，
+// 不能重新启动它，也不能退回到在宿主进程中加载 Shell 扩展。
+static STANDALONE: AtomicBool = AtomicBool::new(false);
+
+pub(crate) fn enable_standalone() {
+    STANDALONE.store(true, Ordering::Release);
+}
+
 /// Whether menus are read in the host process. Only `ARKE_NO_SHELL_HOST` turns this off,
 /// for development and debugging; extensions then load into Arke and "More options" is
 /// read only when opened.
 pub(crate) fn isolated() -> bool {
     static FORCED_OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    !*FORCED_OFF.get_or_init(|| std::env::var_os("ARKE_NO_SHELL_HOST").is_some())
+    (!cfg!(test) && !STANDALONE.load(Ordering::Acquire))
+        || !*FORCED_OFF.get_or_init(|| std::env::var_os("ARKE_NO_SHELL_HOST").is_some())
 }
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -1182,10 +1191,21 @@ fn parse_reply(line: &[u8]) -> Option<HostReply> {
     serde_json::from_slice(&line[at..]).ok()
 }
 
+fn standalone_command() -> std::io::Result<Command> {
+    if !STANDALONE.load(Ordering::Acquire) {
+        return Err(std::io::ErrorKind::Unsupported.into());
+    }
+    Ok(Command::new(std::env::current_exe()?))
+}
+
 /// The command that starts a host: this exe with [`HOST_ARG`]; in tests the test binary running
 /// only `again::tests::host_child`, a stand-in.
 fn host_command(spare: bool) -> std::io::Result<Command> {
-    let mut command = Command::new(std::env::current_exe()?);
+    let mut command = if cfg!(test) {
+        Command::new(std::env::current_exe()?)
+    } else {
+        standalone_command()?
+    };
     if cfg!(test) {
         command
             .args([
@@ -1412,6 +1432,9 @@ fn retire(host: Host) {
 
 /// Runs `f` on the current host, starting one if none is alive.
 fn with_host<T>(f: impl FnOnce(&mut Host) -> Result<T, ShellError>) -> Result<T, ShellError> {
+    if !cfg!(test) && !STANDALONE.load(Ordering::Acquire) {
+        return Err(ShellError::HostBlocked);
+    }
     let mut slot = HOST.lock();
     // What a host that stopped had learned goes on with the one taking its place.
     let mut learned = None;
@@ -2186,6 +2209,14 @@ pub(crate) fn release(session: u64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embedded_process_is_not_a_shell_host_executable() {
+        assert_eq!(
+            standalone_command().unwrap_err().kind(),
+            std::io::ErrorKind::Unsupported
+        );
+    }
 
     fn count(entries: &[ShellMenuEntry]) -> usize {
         entries
