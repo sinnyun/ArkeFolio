@@ -21,6 +21,24 @@ pub(crate) fn chosen_accent(accent: crate::settings::Accent) -> Option<u32> {
 /// Applies light/dark mode and accent. Mode priority: ARKE_THEME, then settings, then system.
 /// With Mica the window frame follows too, so Mica picks up the same color.
 pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
+    apply_look(window, cx, true);
+}
+
+pub(super) fn embedded_look(window: &mut Window, cx: &mut App) {
+    let locale = SettingsStore::global(cx)
+        .read(cx)
+        .settings
+        .language
+        .locale();
+    if *rust_i18n::locale() != locale {
+        rust_i18n::set_locale(&locale);
+        arke_core::format::language_changed();
+        theme::touch();
+    }
+    apply_look(window, cx, false);
+}
+
+fn apply_look(window: &mut Window, cx: &mut App, owns_window: bool) {
     let forced = std::env::var("ARKE_THEME")
         .ok()
         .and_then(|v| match v.as_str() {
@@ -55,17 +73,23 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
     // Material follows the setting; machines without Mica always get solid (Acrylic included).
     theme::set_mica(look.material != crate::settings::Material::Solid);
     theme::set_acrylic(look.material == crate::settings::Material::Acrylic);
-    window.set_background_appearance(if theme::mica() {
-        match look.material {
-            crate::settings::Material::MicaAlt => gpui::WindowBackgroundAppearance::MicaAltBackdrop,
-            crate::settings::Material::Acrylic => gpui::WindowBackgroundAppearance::AcrylicBackdrop,
-            crate::settings::Material::Mica | crate::settings::Material::Solid => {
-                gpui::WindowBackgroundAppearance::MicaBackdrop
+    if owns_window {
+        window.set_background_appearance(if theme::mica() {
+            match look.material {
+                crate::settings::Material::MicaAlt => {
+                    gpui::WindowBackgroundAppearance::MicaAltBackdrop
+                }
+                crate::settings::Material::Acrylic => {
+                    gpui::WindowBackgroundAppearance::AcrylicBackdrop
+                }
+                crate::settings::Material::Mica | crate::settings::Material::Solid => {
+                    gpui::WindowBackgroundAppearance::MicaBackdrop
+                }
             }
-        }
-    } else {
-        gpui::WindowBackgroundAppearance::Opaque
-    });
+        } else {
+            gpui::WindowBackgroundAppearance::Opaque
+        });
+    }
     let chosen = match SettingsStore::global(cx).read(cx).settings.theme {
         crate::settings::ThemeMode::Light => Some(false),
         crate::settings::ThemeMode::Dark => Some(true),
@@ -80,7 +104,8 @@ pub(crate) fn apply_theme(window: &mut Window, cx: &mut App) {
         theme::set_dark(dark);
         window.refresh();
     }
-    if theme::mica()
+    if owns_window
+        && theme::mica()
         && let Some(hwnd) = Explorer::owner_from(window)
     {
         crate::platform::sys::set_dark_frame(hwnd, dark);

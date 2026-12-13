@@ -161,6 +161,21 @@ impl Render for Workspace {
                 this.open_welcome(false, None, window, cx);
             }))
             .on_key_down(cx.listener(Self::on_key_down))
+            .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
+                let Some(keys) = &this.embedded_keys else { return };
+                let (bindings, _) = keys.bindings_for_input(
+                    std::slice::from_ref(&event.keystroke),
+                    &window.context_stack(),
+                );
+                for binding in bindings {
+                    if window.is_action_available(binding.action(), cx) {
+                        window.dispatch_action(binding.action().boxed_clone(), cx);
+                        cx.stop_propagation();
+                        window.prevent_default();
+                        break;
+                    }
+                }
+            }))
             .on_action(cx.listener(|this, a: &crate::explorer::FocusComputerSearch, window, cx| {
                 this.page_key(window, cx, |e, window, cx| e.focus_computer_search(a, window, cx));
             }))

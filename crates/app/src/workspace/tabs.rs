@@ -337,8 +337,9 @@ impl Workspace {
             // By default the last tab closes the window, like File Explorer and browsers (#98).
             // The session keeps it, Home included, for the next start. The setting can keep the
             // window and show Home instead (#253, #255).
-            if SettingsStore::global(cx).read(cx).settings.last_tab
-                == crate::settings::LastTabAction::Home
+            if self.session_media.is_some()
+                || SettingsStore::global(cx).read(cx).settings.last_tab
+                    == crate::settings::LastTabAction::Home
             {
                 // Already on Home: there is nothing left to close.
                 if !self.home_open() {

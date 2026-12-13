@@ -23,6 +23,22 @@ pub fn embedded_workspace(path: PathBuf, window: &mut Window, cx: &mut App) -> A
         .into()
 }
 
+// 上游默认绑定通过 App 注册。同步收集到临时键表，退出时原样放回宿主键表。
+pub(crate) fn keymap(cx: &mut App) -> gpui::Keymap {
+    use std::{cell::RefCell, rc::Rc};
+    struct Restore(Rc<RefCell<gpui::Keymap>>, gpui::Keymap);
+    impl Drop for Restore {
+        fn drop(&mut self) {
+            std::mem::swap(&mut *self.0.borrow_mut(), &mut self.1);
+        }
+    }
+    let keys = cx.key_bindings();
+    let host = keys.replace(gpui::Keymap::new(Vec::new()));
+    let _restore = Restore(keys.clone(), host);
+    crate::commands::bind_defaults(cx);
+    keys.replace(gpui::Keymap::new(Vec::new()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

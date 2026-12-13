@@ -383,6 +383,7 @@ const MENU_KEYS: &[&str] = &[
 pub(crate) struct Workspace {
     // 嵌入会话内的所有窗格共用缓存，不把宿主文件服务挂到 GPUI 全局。
     session_media: Option<Entity<crate::media::MediaStore>>,
+    embedded_keys: Option<gpui::Keymap>,
     services: Services,
     tabs: Vec<Tab>,
     pub(crate) active: usize,
@@ -652,13 +653,21 @@ impl Workspace {
         let [appearance, activation, menu_keys, focus_lost, bounds] = if standalone.is_some() {
             Self::window_hooks(window, cx)
         } else {
-            std::array::from_fn(|_| Subscription::new(|| {}))
+            look::embedded_look(window, cx);
+            let mut subscriptions = std::array::from_fn(|_| Subscription::new(|| {}));
+            subscriptions[0] = cx.observe_window_appearance(window, |_: &mut Self, window, cx| {
+                look::embedded_look(window, cx);
+                cx.notify();
+            });
+            subscriptions
         };
         // Repaint when settings change (pins, favorites, tab layout, ...).
         let store = SettingsStore::global(cx);
         let settings = cx.observe_in(&store, window, |this: &mut Self, store, window, cx| {
             if this.session_media.is_none() {
                 this.sync_look(window, cx);
+            } else {
+                look::embedded_look(window, cx);
             }
             this.start_from_settings(&store, window, cx);
             this.sync_nav_buttons(cx);
@@ -677,6 +686,7 @@ impl Workspace {
         let sidebar = cx.new(|cx| sidebar::Sidebar::new(this_ws, cx));
         let sidebar_events = cx.subscribe_in(&sidebar, window, Self::on_sidebar_event);
         let mut this = Self {
+            embedded_keys: standalone.is_none().then(|| crate::embedded::keymap(cx)),
             session_media,
             closed: Vec::new(),
             services,
