@@ -200,6 +200,10 @@ impl Explorer {
         if let Some(early) = self.context_menu.early.take() {
             self.drop_early_menu(early);
         }
+        #[cfg(windows)]
+        if !crate::shell_host::available() {
+            return;
+        }
         if !self.services.shell.shell_menu_prefetch() {
             return;
         }
@@ -316,6 +320,15 @@ impl Explorer {
             entries =
                 crate::menu_order::arrange(entries, ranks, order_slot, || MenuEntry::Separator);
         }
+        // 嵌入时没有 Windows 扩展菜单。仅调整本次显示，不改用户偏好。
+        #[cfg(windows)]
+        let hidden = {
+            let mut hidden = hidden;
+            if !crate::shell_host::available() {
+                hidden.push("more_options".into());
+            }
+            hidden
+        };
         let entries = hide_entries(entries, &hidden);
         let on_server = targets.first().map_or_else(
             || self.on_remote(),

@@ -1151,13 +1151,17 @@ pub(crate) fn enable_standalone() {
     STANDALONE.store(true, Ordering::Release);
 }
 
+// 测试程序有专用的 host_child 入口。
+pub(crate) fn available() -> bool {
+    cfg!(test) || STANDALONE.load(Ordering::Acquire)
+}
+
 /// Whether menus are read in the host process. Only `ARKE_NO_SHELL_HOST` turns this off,
 /// for development and debugging; extensions then load into Arke and "More options" is
 /// read only when opened.
 pub(crate) fn isolated() -> bool {
     static FORCED_OFF: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    (!cfg!(test) && !STANDALONE.load(Ordering::Acquire))
-        || !*FORCED_OFF.get_or_init(|| std::env::var_os("ARKE_NO_SHELL_HOST").is_some())
+    !available() || !*FORCED_OFF.get_or_init(|| std::env::var_os("ARKE_NO_SHELL_HOST").is_some())
 }
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 static NEXT_GENERATION: AtomicU64 = AtomicU64::new(1);
@@ -1432,8 +1436,8 @@ fn retire(host: Host) {
 
 /// Runs `f` on the current host, starting one if none is alive.
 fn with_host<T>(f: impl FnOnce(&mut Host) -> Result<T, ShellError>) -> Result<T, ShellError> {
-    if !cfg!(test) && !STANDALONE.load(Ordering::Acquire) {
-        return Err(ShellError::HostBlocked);
+    if !available() {
+        return Err(ShellError::Unsupported);
     }
     let mut slot = HOST.lock();
     // What a host that stopped had learned goes on with the one taking its place.

@@ -60,6 +60,10 @@ mod tests {
         cx.executor().allow_parking();
         let (host, cx) = cx.add_window_view(|_, _| Host::default());
         let focus = cx.update(|window, cx| {
+            // 挂载测试保持测试进程的默认语言，避免系统区域设置污染并行的菜单测试。
+            crate::settings::SettingsStore::global(cx).update(cx, |store, _| {
+                store.settings.language = crate::settings::Language::En;
+            });
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
             cx.bind_keys([gpui::KeyBinding::new("ctrl-alt-k", gpui::NoAction, None)]);
