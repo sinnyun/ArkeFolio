@@ -109,6 +109,13 @@ pub(crate) fn caption_buttons(window: &Window) -> impl IntoElement {
 /// [`caption_buttons`] without the space before them (the title row makes that space a drag
 /// area).
 pub(in crate::explorer) fn caption_group(window: &Window) -> gpui::Div {
+    // 嵌入时由宿主绘制窗口按钮，属性窗口仍由 Arke 自己管理。
+    let handle = window.window_handle();
+    if handle.downcast::<crate::workspace::Workspace>().is_none()
+        && handle.downcast::<crate::properties::Properties>().is_none()
+    {
+        return div();
+    }
     let maximized = window.is_maximized();
     let gap = theme::s_2();
     let button = |id: &'static str, icon: Icon, area: WindowControlArea, close: bool| {
