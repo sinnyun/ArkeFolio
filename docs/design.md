@@ -31,8 +31,11 @@ interface scale (`scaled_px`), and every color through the light and dark palett
 | Surfaces | `frame` (the window), `paper` (the list's sheet), `card`, `surface` (a focused text box), `overlay` (anything floating), `veil` (behind a dialog), `scrim` (behind the palette and Quick Look) |
 
 States are colors, never opacity: under Mica and Acrylic a faded control lets the desktop show
-through. The one place opacity dims something is a section of Settings that only applies while
-another setting is on.
+through. Opacity dims only a section of Settings that applies while another setting is on, an item
+that is cut, and a hidden picture on the photo wall.
+
+How an item looks (its name, icon, arrow, badges and dimming) is decided in one place for every
+view, `explorer/view/decor.rs`; a view only places the parts.
 
 ### Size
 
@@ -65,7 +68,7 @@ Text takes its role, not a size (`theme::type_*`):
 | Dense body (Properties' labels, corner cards) | `type_dense` | 13 |
 | Caption or hint | `type_caption` | 12, subtle |
 | Detail beside something | `type_detail` | 12, muted |
-| Monospace (a fingerprint, a log) | `type_mono` | `MONO_FONT`, 12 |
+| Monospace (a fingerprint, a log) | `type_mono` | `mono_font()` (the system's; Cascadia Mono on Windows), 12 |
 
 Body text is 14 (`fs_14`): list names, menu items, settings rows' titles, dialog text. `fs_11`
 is only for tiny marks beside other text (counts, sort numbers, an access key). Emphasis is

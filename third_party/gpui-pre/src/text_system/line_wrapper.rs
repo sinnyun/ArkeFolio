@@ -546,6 +546,9 @@ impl LineWrapper {
     }
 }
 
+/// `text` without the spaces and punctuation it ends with, so the affix doesn't follow them
+/// (`foo-…`), unless nothing else is left: a name cut after its leading dash is `-…`, not a
+/// lone `…`. Arke (#1345). Graphemes are trimmed whole, so a mark keeps its base.
 fn trim_truncation_end(text: &str) -> &str {
     let end = text
         .grapheme_indices(true)
@@ -556,7 +559,11 @@ fn trim_truncation_end(text: &str) -> &str {
                 .all(|character| character.is_whitespace() || character.is_ascii_punctuation())
         })
         .map_or(0, |(index, grapheme)| index + grapheme.len());
-    &text[..end]
+    if end == 0 {
+        text.trim_end()
+    } else {
+        &text[..end]
+    }
 }
 
 #[inline(always)]

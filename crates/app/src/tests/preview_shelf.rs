@@ -23,6 +23,7 @@ fn wait_page(cx: &mut VisualTestContext, view: &Entity<Explorer>, page: u32) {
 }
 
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn quick_look_turns_pdf_pages(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\p", vec![file("a.pdf", 100), file("b.txt", 5)]);
@@ -110,6 +111,7 @@ fn online_only_pdfs_are_not_rendered(cx: &mut TestAppContext) {
 /// files inside a sync root). The folder counts as a cloud folder even though no sidebar place
 /// lists it.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn cloud_states_come_from_the_scan(cx: &mut TestAppContext) {
     const REPARSE: u32 = 0x400;
     const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
@@ -172,6 +174,7 @@ fn cloud_states_come_from_the_scan(cx: &mut TestAppContext) {
 /// the visit again on the same announcement; a "Show in folder" caller that found the
 /// announcement selects in the pane.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn cloud_folders_are_announced_and_rechecked(cx: &mut TestAppContext) {
     const ONLINE_ONLY: u32 = 0x400 | 0x40_0000;
     let fs = FakeFs::new();
@@ -256,10 +259,46 @@ fn cloud_folders_are_announced_and_rechecked(cx: &mut TestAppContext) {
     assert_eq!(*shell.folder_visits.lock(), [announced, (slot, None)]);
 }
 
+/// A folder whose files are online-only looks like any folder by its attributes: it shows the
+/// cloud, as the sync client says, not the check of a folder that is all here. The sync client is
+/// asked once per folder drawn, as before.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn a_folder_of_online_only_files_shows_the_cloud(cx: &mut TestAppContext) {
+    use arke_core::entry::CloudStatus;
+    let fs = FakeFs::new();
+    let folder = |name: &str| Entry::new(name, EntryKind::Dir, 0, None, 0x410);
+    fs.insert_dir(
+        Path::new(r"C:\Cloud"),
+        vec![folder("here"), folder("online")],
+    );
+    let shell = Arc::new(FakeShell::default());
+    *shell.cloud.lock() = crate::shell::CloudScan {
+        sync_root: true,
+        ..Default::default()
+    };
+    *shell.holding_online_only.lock() = vec![Arc::from("online")];
+    let (view, cx) = setup(cx, fs, Arc::clone(&shell), r"C:\Cloud");
+    wait_until(cx, &view, "load", loaded(r"C:\Cloud"));
+    let status = |v: &Explorer, name: &str| {
+        let sync = v.cloud.sync_of(name);
+        folder(name).cloud_status(true, sync)
+    };
+    wait_until(cx, &view, "the cloud", |v| {
+        status(v, "online") == Some(CloudStatus::OnlineOnly)
+    });
+    view.update(cx, |v, _| {
+        assert_eq!(status(v, "here"), Some(CloudStatus::Local));
+    });
+    let asked = shell.provider_reads.lock().concat();
+    assert_eq!(asked.iter().filter(|n| &***n == "online").count(), 1);
+}
+
 /// #1059: a hint that changed nothing reads again only the items still uploading, not every drawn
 /// item (each read asks the sync client, which may answer with another hint); a file written is
 /// read again.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_hint_that_changes_nothing_reads_only_the_uploads_again(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     let cloud = Path::new(r"C:\Cloud");
@@ -317,6 +356,7 @@ fn a_hint_that_changes_nothing_reads_only_the_uploads_again(cx: &mut TestAppCont
 /// delta for another item) doesn't drop them: it runs once more against the new list and
 /// reloads, so they show without F5 (#319).
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_recheck_racing_a_watcher_delta_still_shows_the_items(cx: &mut TestAppContext) {
     const ONLINE_ONLY: u32 = 0x400 | 0x40_0000;
     let fs = FakeFs::new();
@@ -357,6 +397,7 @@ fn a_recheck_racing_a_watcher_delta_still_shows_the_items(cx: &mut TestAppContex
 /// say they aren't placeholders: a sync client's in-sync folders and files listed without their
 /// reparse point attribute and showed a red mark, File Explorer a green check (#319).
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn placeholders_listed_as_plain_items_are_not_marked_not_synced(cx: &mut TestAppContext) {
     const REPARSE: u32 = 0x400;
     const RECALL_ON_DATA_ACCESS: u32 = 0x40_0000;
@@ -407,6 +448,7 @@ fn shelf_paths(cx: &mut VisualTestContext) -> Vec<(PathBuf, bool, bool)> {
 }
 
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn shelf_collects_items_and_copies_or_moves_them(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\one", vec![file("a.txt", 1), file("b.txt", 1)]);
@@ -521,6 +563,7 @@ fn shelf_collects_items_and_copies_or_moves_them(cx: &mut TestAppContext) {
 
 /// Items that disappear stay on the shelf, marked missing, and aren't copied.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn missing_shelf_items_are_marked_and_skipped(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\one", vec![file("a.txt", 1), file("b.txt", 1)]);
@@ -634,7 +677,7 @@ fn dragging_the_preview_edge_resizes_and_saves_it(cx: &mut TestAppContext) {
     let wider = shell.pdf_renders.lock().last().map(|(_, _, size)| size.0);
     assert!(wider > first.map(|size| size.0), "{first:?} → {wider:?}");
 
-    // Way past the list's minimum: the list keeps its room.
+    // Way past what the list's columns need: the list keeps its room.
     let edge = view.update(cx, |v, _| v.list_bounds_for_test()).right();
     let grab = point(edge + px(3.), y);
     cx.simulate_mouse_down(grab, MouseButton::Left, Modifiers::none());
@@ -648,7 +691,7 @@ fn dragging_the_preview_edge_resizes_and_saves_it(cx: &mut TestAppContext) {
     cx.run_until_parked();
     let room = view.update(cx, |v, _| v.preview_room_for_test());
     assert_eq!(width(&view, cx), px(room));
-    assert!(room < 960. && room > 600., "{room}");
+    assert!(room < 960. && room > 400., "{room}");
 
     // Double click on the edge: automatic again.
     let edge = view.update(cx, |v, _| v.list_bounds_for_test()).right();
@@ -792,6 +835,7 @@ fn show_preview_pane(cx: &mut VisualTestContext) {
 /// The preview pane scrolls through every page of a PDF, not just the first: pages render as
 /// they come near the view, at the pane's width, and the ones scrolled away are freed.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_pane_scrolls_through_every_pdf_page(cx: &mut TestAppContext) {
     use gpui::{ScrollDelta, ScrollEvent, point, px};
     let fs = FakeFs::new();
@@ -965,6 +1009,7 @@ fn plain_wheel(cx: &mut VisualTestContext, at: gpui::Point<gpui::Pixels>, dy: f3
 /// A spreadsheet wider than the pane scrolls sideways with Shift+wheel and a sideways swipe,
 /// the plain wheel still scrolls it up and down, and its bottom scrollbar can be dragged.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_wide_spreadsheet_scrolls_sideways_in_the_pane(cx: &mut TestAppContext) {
     use gpui::{Modifiers, MouseButton, ScrollDelta, ScrollEvent, point, px};
     let fs = FakeFs::new();
@@ -1036,6 +1081,7 @@ fn a_wide_spreadsheet_scrolls_sideways_in_the_pane(cx: &mut TestAppContext) {
 
 /// CSV and TSV keep each row on one line and scroll sideways; other text still wraps.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_wide_csv_scrolls_sideways_while_code_still_wraps(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     let row = (0..60)

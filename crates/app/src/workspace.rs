@@ -20,6 +20,7 @@ use gpui::{
 };
 
 use crate::bench::Bench;
+use crate::chrome::ChromeExt as _;
 use crate::explorer::{Explorer, Services, StartClock, kind_icon};
 use crate::palette::LocationPalette;
 use crate::redraw::Stores;
@@ -32,6 +33,7 @@ mod drag_watch;
 mod edit_layout;
 mod events;
 mod follow_rename;
+mod grain;
 mod home_page;
 mod look;
 pub(crate) mod menuprefs;
@@ -68,7 +70,7 @@ mod uninstall_page;
 pub(crate) mod update_page;
 mod welcome;
 pub(crate) mod whats_new_page;
-pub(crate) use follow_rename::follow_rename_everywhere;
+pub(crate) use follow_rename::{Renames, follow_own_renames, follow_rename_everywhere};
 pub(crate) use look::{apply_theme, chosen_accent};
 pub(crate) use report_page::{ReportDraft, ReportNote};
 // Tests read the Settings page's own state.
@@ -191,6 +193,9 @@ struct Pane {
     /// and the mark's place in order ([`requests::next_early_mark`]), until this side moves
     /// elsewhere or a File Explorer window that came anyway used it ([`Workspace::merge_early`]).
     early: Option<(PathBuf, u64)>,
+    /// The side a pinned tab got by being split: the pin is for the folder the tab had, which the
+    /// other side keeps, so this one goes anywhere (#1366). See [`Tab::keeps`].
+    free: bool,
     _subscriptions: [Subscription; 2],
 }
 
@@ -221,6 +226,19 @@ impl Tab {
 
     const fn is_split(&self) -> bool {
         self.panes.len() > 1
+    }
+
+    /// Whether pane `ix` stays on its folder: those of a pinned tab, but for the side it got by
+    /// being split since. With the other side closed, that one is the pinned tab.
+    fn keeps(&self, ix: usize) -> bool {
+        self.pinned && !(self.is_split() && self.panes.get(ix).is_some_and(|pane| pane.free))
+    }
+
+    /// Pinned (or put together) as it is now: every side keeps its folder.
+    fn hold_all(&mut self) {
+        for pane in &mut self.panes {
+            pane.free = false;
+        }
     }
 
     /// A tab with one pane.
@@ -334,6 +352,9 @@ enum Startup {
 pub(crate) struct Dividers {
     /// Dragging the sidebar edge: the live width is kept in the theme and saved on release.
     pub(crate) sidebar: bool,
+    /// The sidebar's dragged width (at 100%, 0 for the default) when the drag of its edge began:
+    /// a drag that collapses it keeps that width for when it expands again (#772).
+    sidebar_from: f32,
     /// Dragging the divider between the panes.
     panes: bool,
 }
@@ -391,9 +412,13 @@ pub(crate) struct Workspace {
     closed: Vec<tabs::ClosedTab>,
     /// The sidebar's own state: trees, menu, scrolling, keyboard, peek (`sidebar.rs` keeps it).
     sidebar: Entity<sidebar::Sidebar>,
-    /// The window's small menu while open: a place's or heading's in the sidebar, a tab's, or the
+    /// The window's small menu while open: a heading's or a bar's, a tab's, or the
     /// back or forward history. Drawn in a window of its own, which finds it here (`popup.rs`).
     menu: Option<sidebar::SidebarMenu>,
+    /// The submenu open beside one of its rows.
+    sub_menu: Option<sidebar::SubMenu>,
+    /// The open menu of a folder, a drive or a file outside the file list, which a pane draws.
+    place_menu: Option<sidebar::OpenPlaceMenu>,
     /// Where the keyboard was when that menu took it, given back once it closes (#795), and the
     /// menu's own focus, which the keyboard may still be on then.
     menu_return: Option<(gpui::FocusHandle, gpui::FocusHandle)>,
@@ -423,6 +448,11 @@ pub(crate) struct Workspace {
     pages: pages::Pages,
     /// What this window does once settings load.
     startup: Startup,
+    /// Opened at the default place, before the settings were read: they say where it goes.
+    opened_before_settings: bool,
+    /// Opened on a folder asked for (on the command line, by another program): a first run's
+    /// welcome page opens in a tab beside it instead of over it.
+    opened_on_folder: bool,
     /// Where the title row above the panes was laid out (the active pane draws it).
     title_layout: crate::explorer::TitleLayout,
     /// Mouse buttons pressed in this window, to end presses whose release went elsewhere.
@@ -574,7 +604,7 @@ impl Workspace {
                     cx.stop_propagation();
                     return;
                 }
-                if own_key && this.menu_has_keys(window) {
+                if own_key && this.menu_has_keys(window, cx) {
                     return;
                 }
                 if this.menu.take().is_some() {
@@ -671,6 +701,8 @@ impl Workspace {
             }
             this.start_from_settings(&store, window, cx);
             this.sync_nav_buttons(cx);
+            this.tree_rehide(cx);
+            this.check_pinned_leaves(cx);
             cx.notify();
         });
         let redraw = crate::redraw::follow(
@@ -694,6 +726,8 @@ impl Workspace {
             active: 0,
             sidebar,
             menu: None,
+            sub_menu: None,
+            place_menu: None,
             menu_return: None,
             split_cue: (None, crate::motion::Cue::default()),
             dropdown_window: Rc::default(),
@@ -708,6 +742,8 @@ impl Workspace {
             } else {
                 Startup::Done
             },
+            opened_before_settings: bench.is_none() && !store.read(cx).loaded,
+            opened_on_folder: false,
             dividers: Dividers::default(),
             title_layout: crate::explorer::TitleLayout::default(),
             held_buttons: crate::press_guard::HeldButtons::default(),
@@ -747,6 +783,9 @@ impl Workspace {
                 this.start_from_settings(&store, window, cx);
             });
         }
+        // The folders pinned to the sidebar's list are checked for subfolders (#1585), once the
+        // settings are there.
+        cx.defer_in(window, |this, _, cx| this.check_pinned_leaves(cx));
         // The first switch to another tab is a step back to this one.
         this.note_active(cx);
         this
@@ -836,6 +875,7 @@ impl Workspace {
             view,
             last: None,
             early: None,
+            free: false,
             _subscriptions: [events, observe],
         }
     }
@@ -848,7 +888,7 @@ impl Workspace {
 }
 
 fn home() -> PathBuf {
-    std::env::var_os("USERPROFILE").map_or_else(|| PathBuf::from("C:\\"), PathBuf::from)
+    crate::platform::paths::home()
 }
 
 /// Window drag area (the system handles double click to maximize); right click opens Arke's window menu.
@@ -883,7 +923,7 @@ fn drag_area_opening(
     let up = ws.clone();
     div()
         .id(id)
-        .window_control_area(WindowControlArea::Drag)
+        .caption_area(WindowControlArea::Drag)
         // Clicking empty title bar space ends path editing without blocking the window drag.
         .on_mouse_down(
             gpui::MouseButton::Left,

@@ -653,6 +653,11 @@ const NOT_SURFACES: &[(&str, &str)] = &[
          and End reach every picture",
     ),
     (
+        "dialog:props-rename-ask",
+        "in the Properties window too: properties_window::a_new_extension_is_asked_about answers \
+         it with the keyboard",
+    ),
+    (
         "dialog-role:properties/view.rs",
         "the Properties window, a window of its own:          properties_window::a_screen_reader_is_in_the_properties_from_the_start",
     ),
@@ -1150,9 +1155,10 @@ fn check_results(
 }
 
 macro_rules! keyboard_reach_tests {
-    ($($test:ident => $name:literal,)*) => {
+    ($($(#[$attr:meta])* $test:ident => $name:literal,)*) => {
         $(
             #[gpui::test]
+            $(#[$attr])*
             fn $test(cx: &mut TestAppContext) {
                 let problems = check(surface($name), cx, Setup::Defaults);
                 assert!(problems.is_empty(), "\n{}", problems.join("\n"));
@@ -1165,6 +1171,7 @@ macro_rules! keyboard_reach_tests {
             use super::*;
             $(
                 #[gpui::test]
+                $(#[$attr])*
                 fn $test(cx: &mut TestAppContext) {
                     let problems = check(surface($name), cx, Setup::Changed);
                     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
@@ -1184,11 +1191,13 @@ macro_rules! keyboard_reach_tests {
 
 keyboard_reach_tests! {
     permanent_delete_by_keyboard => "permanent delete",
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     name_conflict_by_keyboard => "name conflict",
     network_drive_by_keyboard => "network drive",
     archive_password_by_keyboard => "archive password",
     empty_bin_by_keyboard => "empty the Recycle Bin",
     workspaces_by_keyboard => "workspaces",
+    #[cfg_attr(not(windows), ignore = "the uninstaller is Windows only")]
     remove_arke_by_keyboard => "remove Arke",
     reset_settings_by_keyboard => "reset settings",
     command_palette_by_keyboard => "command palette",
@@ -1198,7 +1207,9 @@ keyboard_reach_tests! {
     file_menu_by_keyboard => "file menu",
     home_menu_by_keyboard => "Home menu",
     recycle_menu_by_keyboard => "Recycle Bin menu",
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     sidebar_menu_by_keyboard => "sidebar menu",
+    #[cfg_attr(not(windows), ignore = "written with Windows paths")]
     path_bar_menu_by_keyboard => "path bar menu",
     file_list_by_keyboard => "file list",
     recycle_list_by_keyboard => "Recycle Bin list",
@@ -1301,6 +1312,7 @@ fn focused_control(cx: &mut VisualTestContext) -> (String, String) {
 /// F6 reaches the toast again; Tab and the arrows go round its buttons, and Enter on Close closes
 /// it and hands the keyboard back to the list.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_failed_operation_toast_takes_the_keyboard(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     let dir_path = Path::new(r"C:\qf");

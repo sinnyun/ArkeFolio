@@ -203,13 +203,61 @@ fn network_drive_dialog_connects_in_the_background(cx: &mut TestAppContext) {
     );
 }
 
+/// #1650: when Windows won't keep the remembered credentials the connection is still made: the
+/// dialog closes as on any success, and the error line of the folder says what failed.
+#[gpui::test]
+fn a_login_windows_would_not_remember_still_connects(cx: &mut TestAppContext) {
+    use crate::net_dialog::NetDialogKind;
+    let fs = FakeFs::new();
+    fs.insert_dir(r"C:\o", vec![file("a.txt", 1)]);
+    let shell = Arc::new(FakeShell::default());
+    let (ws, cx) = setup_workspace_with(cx, fs, Arc::clone(&shell), r"C:\o");
+    let view = ws.update(cx, |ws, _| ws.active_view().clone());
+    wait_until(cx, &view, "load", loaded(r"C:\o"));
+    cx.simulate_resize(gpui::size(gpui::px(1200.), gpui::px(900.)));
+    super::screen::connect(cx);
+    cx.update(|window, cx| {
+        ws.update(cx, |ws, cx| {
+            let kind = NetDialogKind::Map { letters: vec!['Z'] };
+            ws.open_net_dialog(kind, None, window, cx);
+        });
+    });
+    cx.run_until_parked();
+    type_in(cx, &t!("net.folder"), r"\\nas\media");
+    type_in(cx, &t!("net.user_optional"), "bob");
+    type_in(cx, &t!("net.password"), "unsaved");
+    press(cx, &t!("net.remember"));
+    cx.simulate_keystrokes("enter");
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while ws.update(cx, |ws, _| ws.net_dialog_for_test()).is_some() {
+        cx.run_until_parked();
+        assert!(
+            Instant::now() < deadline,
+            "dialog did not close: {:?}",
+            alerts(cx)
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert!(shell.net_connects.lock().last().is_some_and(|r| r.remember));
+    assert_eq!(
+        view.read_with(cx, |v, _| v.error.clone()),
+        Some(t!("net.not_remembered", code = 5).into_owned())
+    );
+}
+
 /// Remote folders compare exactly (a server may tell `Docs` from `docs`), local ones ignoring
 /// case and a trailing separator, and a local path is never the same as a remote one.
 #[test]
 fn same_folder_tells_remote_and_local_paths_apart() {
     use crate::explorer::same_folder;
     let same = |a: &str, b: &str| same_folder(Path::new(a), Path::new(b));
-    assert!(same(r"C:\Docs", r"c:\docs\"));
+    if cfg!(windows) {
+        assert!(same(r"C:\Docs", r"c:\docs\"));
+    } else {
+        // Elsewhere local names keep their case.
+        assert!(same("/home/Docs", "/home/Docs/"));
+        assert!(!same("/home/Docs", "/home/docs"));
+    }
     assert!(same("sftp://u@nas/docs", "sftp://u@nas/docs/"));
     assert!(!same("sftp://u@nas/Docs", "sftp://u@nas/docs"));
     assert!(!same(r"C:\docs", "sftp://u@nas/docs"));
@@ -237,13 +285,17 @@ fn remote_shell_passes_local_calls_through_and_keeps_servers_out() {
     let _ = shell.cloud_scan(Path::new(r"C:\docs"), &[]);
     let _ = shell.cloud_scan(Path::new("sftp://u@h/docs"), &[]);
     assert_eq!(inner.cloud_scans.lock().len(), 1);
-    assert_eq!(shell.drive_key(local), "C:");
+    assert_eq!(shell.drive_key(local), inner.drive_key(local));
+    if cfg!(windows) {
+        assert_eq!(shell.drive_key(local), "C:");
+    }
     assert_eq!(shell.drive_key(server), "sftp://u@h");
 }
 
 /// `\\server` lists its disk shares (no `$` shares while hidden items are off); Up from a share
 /// goes back to the server with the share selected.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
     use arke_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
@@ -290,6 +342,7 @@ fn server_lists_its_shares_and_up_returns_to_it(cx: &mut TestAppContext) {
 /// #676: a bare server typed in the address bar, a name or an IP address with no share, lists its
 /// shares here; File Explorer is not asked.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn a_server_typed_in_the_address_bar_lists_its_shares(cx: &mut TestAppContext) {
     use arke_core::net::{STYPE_DISKTREE, Share};
     let fs = FakeFs::new();
@@ -315,6 +368,7 @@ fn a_server_typed_in_the_address_bar_lists_its_shares(cx: &mut TestAppContext) {
 /// A server's shares are only listed: nothing deletes, renames or moves a share root, or creates
 /// items straight in a server. Copying a share elsewhere and working inside a share still run.
 #[test]
+#[cfg_attr(not(windows), ignore = "UNC paths")]
 fn share_roots_are_never_changed() {
     use crate::explorer::changes_share_list;
     let p = PathBuf::from;

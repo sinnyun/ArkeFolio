@@ -160,6 +160,7 @@ pub(super) fn file_fs() -> Arc<FakeFs> {
 /// One file: name, type, where it is, both sizes, the three times and the program it opens with,
 /// all from the listing and the shell; nothing is changed by looking.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_file_shows_its_details(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -201,6 +202,7 @@ fn a_file_shows_its_details(cx: &mut TestAppContext) {
 /// The window has the keyboard from the start, and a screen reader is told where: in the item's
 /// Properties, not in a window with nothing focused (#795).
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_screen_reader_is_in_the_properties_from_the_start(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -219,6 +221,7 @@ fn a_screen_reader_is_in_the_properties_from_the_start(cx: &mut TestAppContext) 
 /// The attribute check boxes work from the keyboard: Tab reaches them, Space toggles them, and a
 /// screen reader reads each as a check box with its state, "some" included (#795).
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_attribute_check_boxes_work_from_the_keyboard(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -264,6 +267,7 @@ fn the_attribute_check_boxes_work_from_the_keyboard(cx: &mut TestAppContext) {
 /// Several items: the total of their sizes, check boxes that say "some" when the items differ, and
 /// a click that sets the attribute on all of them (and only that attribute).
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn several_items_share_attributes(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -353,6 +357,7 @@ fn a_refused_attribute_shows_the_error(cx: &mut TestAppContext) {
 /// A folder is counted in the background: the numbers arrive, with files, folders and the space
 /// they take.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_folder_is_counted_in_the_background(cx: &mut TestAppContext) {
     let fs = file_fs();
     fs.insert_dir(
@@ -385,6 +390,7 @@ fn a_folder_is_counted_in_the_background(cx: &mut TestAppContext) {
 /// While a folder is being walked its size counts up; Stop ends it and what arrives late is
 /// ignored.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn counting_can_be_stopped(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\big", vec![dir("slow"), file("top", 1000)]);
@@ -441,6 +447,7 @@ fn a_hung_disk_never_freezes_the_window(cx: &mut TestAppContext) {
 /// A cloud file that is not on this device: no icon is read for it, no program is asked about its
 /// content, and it takes no space on disk.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_cloud_placeholder_is_never_opened(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(
@@ -476,6 +483,7 @@ fn a_cloud_placeholder_is_never_opened(cx: &mut TestAppContext) {
 /// Enter renames through the same file operation as the list (so it can be undone), after the
 /// name was checked; a bad name is explained under the box and nothing runs.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_name_is_edited_in_place(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -514,8 +522,110 @@ fn the_name_is_edited_in_place(cx: &mut TestAppContext) {
     assert!(errors(cx).is_empty());
 }
 
+/// Types `name` in the window's name box and presses Enter.
+fn rename_to(cx: &mut VisualTestContext, view: &Entity<Properties>, name: &'static str) {
+    let input = view.update(cx, |v, _| v.name_input_for_test());
+    let focus = input.read_with(cx, gpui::Focusable::focus_handle);
+    cx.update(|window, cx| window.focus(&focus, cx));
+    input.update(cx, |i, cx| i.set_text(name, cx));
+    cx.simulate_keystrokes("enter");
+}
+
+/// What the window's open question asks (its title), if one is open.
+fn question(cx: &mut VisualTestContext) -> Option<String> {
+    read(cx)
+        .with_role("AlertDialog")
+        .next()
+        .map(|n| n.label().to_owned())
+}
+
+/// A new extension is asked about first, as in the list: No leaves the file and puts the old name
+/// back, Yes renames it.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn a_new_extension_is_asked_about(cx: &mut TestAppContext) {
+    let fs = file_fs();
+    let shell = Arc::new(FakeShell::default());
+    let (view, cx) = props(cx, &fs, &shell, &[(r"C:\p\a.txt", false)]);
+    ready(cx, &view);
+    let asked = Some(t!("confirm.ext_title").into_owned());
+
+    rename_to(cx, &view, "a.pdf");
+    wait_screen(cx, "the question, or the rename", |cx| {
+        question(cx).is_some() || !shell.ops().is_empty()
+    });
+    assert!(shell.ops().is_empty(), "renamed without asking");
+    assert_eq!(question(cx), asked);
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    assert_eq!(question(cx), None);
+    let input = view.update(cx, |v, _| v.name_input_for_test());
+    assert_eq!(input.read_with(cx, |i, _| i.text().to_owned()), "a.txt");
+    assert!(shell.ops().is_empty());
+
+    rename_to(cx, &view, "a.pdf");
+    cx.run_until_parked();
+    assert_eq!(question(cx), asked);
+    cx.simulate_keystrokes("enter");
+    wait_screen(cx, "the new name", |cx| title(cx) == "a.pdf - Properties");
+    assert_eq!(
+        shell.ops(),
+        [FileOp::Rename {
+            path: PathBuf::from(r"C:\p\a.txt"),
+            new_name: "a.pdf".into()
+        }]
+    );
+    assert_eq!(question(cx), None);
+}
+
+/// A rename refused for lack of permission is offered as administrator, as in the list: a "no" at
+/// the system's prompt asks again, a yes renames it, and no error shows either way.
+#[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
+fn a_refused_rename_is_offered_as_administrator(cx: &mut TestAppContext) {
+    let fs = file_fs();
+    let shell = Arc::new(FakeShell::default());
+    shell.elevation.store(true, Ordering::Relaxed);
+    let path = PathBuf::from(r"C:\p\a.txt");
+    shell
+        .fail_delete
+        .lock()
+        .push((path.clone(), FailReason::AccessDenied, Vec::new()));
+    let (view, cx) = props(cx, &fs, &shell, &[(r"C:\p\a.txt", false)]);
+    ready(cx, &view);
+
+    rename_to(cx, &view, "b2.txt");
+    wait_screen(cx, "the question, or the error", |cx| {
+        question(cx).is_some() || !errors(cx).is_empty()
+    });
+    let asked = Some(t!("elevate.title_rename", name = "a.txt").into_owned());
+    assert_eq!(question(cx), asked, "{:?}", errors(cx));
+
+    // A no at the prompt: the question stays, for another try.
+    shell.refuse_elevation.store(true, Ordering::Relaxed);
+    cx.simulate_keystrokes("enter");
+    wait_screen(cx, "the question again", |cx| {
+        cx.debug_bounds("confirm-admin-waiting").is_none()
+    });
+    assert_eq!(question(cx), asked);
+    assert!(shell.elevated.lock().is_empty());
+
+    shell.refuse_elevation.store(false, Ordering::Relaxed);
+    cx.simulate_keystrokes("enter");
+    wait_screen(cx, "the new name", |cx| title(cx) == "b2.txt - Properties");
+    let rename = FileOp::Rename {
+        path,
+        new_name: "b2.txt".into(),
+    };
+    let ran: Vec<FileOp> = shell.elevated.lock().iter().map(|o| o.op.clone()).collect();
+    assert_eq!(ran, [rename]);
+    assert_eq!(question(cx), None);
+    assert!(errors(cx).is_empty());
+}
+
 /// The same name is no change: nothing runs.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn an_unchanged_name_runs_nothing(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -532,6 +642,10 @@ fn an_unchanged_name_runs_nothing(cx: &mut TestAppContext) {
 /// "Windows properties..." hands the items to Windows' own window; "Change..." opens Windows'
 /// "Choose another app" and shows the program picked.
 #[gpui::test]
+#[cfg_attr(
+    not(windows),
+    ignore = "Windows' own Properties dialog, shown on Windows only"
+)]
 fn windows_own_dialogs_are_one_button_away(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -556,6 +670,7 @@ fn windows_own_dialogs_are_one_button_away(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_program_can_be_changed(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());
@@ -578,6 +693,7 @@ fn the_program_can_be_changed(cx: &mut TestAppContext) {
 
 /// A shortcut shows where it points.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_shortcut_shows_its_target(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(r"C:\p", vec![file("go.lnk", 900)]);
@@ -600,6 +716,7 @@ fn a_shortcut_shows_its_target(cx: &mut TestAppContext) {
 /// A symbolic link or junction shows where it points in the General card, not only behind
 /// "Windows properties"; an item that is not a link has no such row.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn a_link_shows_where_it_points(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     fs.insert_dir(
@@ -637,6 +754,7 @@ fn a_plain_file_has_no_link_target(cx: &mut TestAppContext) {
 
 /// A drive: capacity bar with used and free space and the file system, no attributes.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "Windows drive letters")]
 fn a_drive_shows_its_capacity(cx: &mut TestAppContext) {
     let fs = FakeFs::new();
     let shell = Arc::new(FakeShell::default());
@@ -921,6 +1039,7 @@ fn plain_click_still_opens_in_single_click_mode(cx: &mut TestAppContext) {
 /// The folder background menu has Arke's own Properties, for the folder shown (as Alt+Enter with
 /// nothing selected); Windows' one under "Show more options" opened Explorer's dialog.
 #[gpui::test]
+#[cfg_attr(not(windows), ignore = "written with Windows paths")]
 fn the_background_menu_opens_the_folders_window(cx: &mut TestAppContext) {
     let fs = file_fs();
     let shell = Arc::new(FakeShell::default());

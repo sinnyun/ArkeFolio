@@ -10,7 +10,9 @@ use gpui::{App, AppContext, Bounds, TitlebarOptions, WindowBounds, WindowOptions
 
 use crate::bench::Bench;
 use crate::explorer::Services;
-use crate::window_place::{default_window_size, later_window_bounds, restored_bounds};
+use crate::window_place::{
+    clear_of_open_windows, default_window_size, later_window_bounds, restored_bounds,
+};
 use crate::workspace::Workspace;
 use crate::{explorer, platform, session, settings, theme, update, workspace};
 
@@ -38,13 +40,17 @@ pub(crate) fn open_session_windows(
             let opened = cx.update(|cx| {
                 let path = saved.first_folder().cloned()?;
                 let restored = saved.place.and_then(|p| restored_bounds(p, cx));
+                // Windows saved at the same place (opened on top of each other before) open
+                // stepped apart.
+                let bounds = restored.map(|r| clear_of_open_windows(r.bounds, cx));
                 let start = WindowStart {
                     path,
                     default: false,
                     session: Some(saved.session),
-                    bounds: restored.map(|r| r.bounds),
+                    bounds,
                     display: restored.and_then(|r| r.display),
                     focus: false,
+                    on_folder: false,
                 };
                 open_workspace_window(cx, &services, start, None, Instant::now(), None)
             });
@@ -109,6 +115,13 @@ fn pick_tab_host<H: Copy + PartialEq>(windows: &[H], last: Option<H>) -> Option<
 /// Brings Arke's window to the front, even when another program owns the foreground (a window
 /// opened for a File Explorer window that was just replaced, or by a folder the shell handed over).
 pub(crate) fn bring_to_front(window: &gpui::Window, explorer_thread: Option<u32>) {
+    // Linux: GPUI raises its own windows, with the activation token the request came with
+    // (`platform::sys::apply_activation_token`): xdg-activation on Wayland, `_NET_ACTIVE_WINDOW`
+    // on X11, which also bring a minimized window back.
+    #[cfg(target_os = "linux")]
+    if !window.is_window_active() {
+        window.activate_window();
+    }
     if let Some(hwnd) = explorer::Explorer::owner_from(window) {
         platform::sys::bring_to_front(hwnd, explorer_thread.filter(|&t| t != 0));
     }
@@ -116,7 +129,7 @@ pub(crate) fn bring_to_front(window: &gpui::Window, explorer_thread: Option<u32>
 
 /// The user profile folder (string handling only).
 pub(crate) fn home_folder() -> PathBuf {
-    std::env::var_os("USERPROFILE").map_or_else(|| PathBuf::from("C:\\"), PathBuf::from)
+    crate::platform::paths::home()
 }
 
 pub(crate) fn open_explorer(
@@ -212,8 +225,8 @@ pub(crate) fn open_explorer_window(
             && start != settings::StartLocation::LastSession)
             .then(|| store.settings.last_pinned_tabs())
             .filter(|s| !s.tabs.is_empty());
-        // Window position: the first window uses the last one; later windows are centered instead
-        // of stacking.
+        // Window position: the first window uses the last one; later windows go beside the one in
+        // use (`later_window_bounds`).
         let place = (first_window && bench.is_none())
             .then(|| store.settings.window.clone())
             .flatten();
@@ -241,16 +254,17 @@ pub(crate) fn open_explorer_window(
             Target::Folder(path) => path.clone(),
             Target::Home | Target::RecycleBin => home_folder(),
         };
-        let restored = place.and_then(|p| restored_bounds(p, cx));
+        let restored = place
+            .and_then(|p| restored_bounds(p, cx))
+            .or_else(|| later_window_bounds(first_window, remembered, cx));
         let start = WindowStart {
             path,
             default: false,
             session: None,
-            bounds: restored
-                .map(|r| r.bounds)
-                .or_else(|| later_window_bounds(first_window, remembered, cx)),
+            bounds: restored.map(|r| r.bounds),
             display: restored.and_then(|r| r.display),
             focus: true,
+            on_folder: matches!(asked.target, Target::Folder(_)),
         };
         let wait_for_session = first_window && !loaded && bench.is_none();
         let handle = open_workspace_window(cx, services, start, bench, started_at, received)?;
@@ -277,16 +291,17 @@ pub(crate) fn open_explorer_window(
         .or_else(|| front.as_ref().and_then(|w| w.first_folder().cloned()))
         .unwrap_or_else(home_folder);
     let place = front.as_ref().and_then(|w| w.place.clone()).or(place);
-    let restored = place.and_then(|p| restored_bounds(p, cx));
+    let restored = place
+        .and_then(|p| restored_bounds(p, cx))
+        .or_else(|| later_window_bounds(first_window, remembered, cx));
     let start = WindowStart {
         path,
         default: start_default,
         session: front.map(|w| w.session),
-        bounds: restored
-            .map(|r| r.bounds)
-            .or_else(|| later_window_bounds(first_window, remembered, cx)),
+        bounds: restored.map(|r| r.bounds),
         display: restored.and_then(|r| r.display),
         focus: true,
+        on_folder: false,
     };
     let handle = open_workspace_window(cx, services, start, bench, started_at, received)?;
     // The pinned tabs in front of the last folder (#1107); a start on Home gets them as it
@@ -328,6 +343,7 @@ pub(crate) fn open_moved_tab_window(
         bounds: Some(WindowBounds::Windowed(bounds)),
         display,
         focus: true,
+        on_folder: false,
     };
     let handle = open_workspace_window(cx, services, start, None, Instant::now(), None)?;
     handle
@@ -349,6 +365,25 @@ struct WindowStart {
     display: Option<gpui::DisplayId>,
     /// Takes the foreground; the other windows of a restored session open behind.
     focus: bool,
+    /// Opened on a folder asked for (`Workspace::mark_opened_on_folder`).
+    on_folder: bool,
+}
+
+/// What Arke's windows go by for the desktop (Wayland's `app_id`, X11's `WM_CLASS`): the id of its
+/// desktop entry on Linux, so the dock shows the entry's icon and name; `None` elsewhere.
+#[cfg_attr(
+    target_os = "linux",
+    expect(clippy::unnecessary_wraps, reason = "None on the other systems")
+)]
+pub(crate) fn window_app_id() -> Option<String> {
+    #[cfg(target_os = "linux")]
+    {
+        Some(arke_platform::linux::desktop_entry::APP_ID.to_owned())
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        None
+    }
 }
 
 fn open_workspace_window(
@@ -375,7 +410,9 @@ fn open_workspace_window(
                 appears_transparent: true,
                 ..Default::default()
             }),
+            window_decorations: Some(crate::chrome::DECORATIONS),
             focus: start.focus,
+            app_id: window_app_id(),
             display_id: start.display,
             window_min_size: Some(size(theme::scaled_px(720.), theme::scaled_px(480.))),
             // Windows 11: Mica shows through the frame (sidebar, top bar); the list is a layer on
@@ -405,6 +442,9 @@ fn open_workspace_window(
                 // Before the first frame, which `open_window` draws before it returns.
                 if let Some(received) = received {
                     workspace.time_from_request(received);
+                }
+                if start.on_folder {
+                    workspace.mark_opened_on_folder();
                 }
                 workspace
             })
