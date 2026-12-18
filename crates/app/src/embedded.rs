@@ -62,7 +62,7 @@ mod tests {
         let focus = cx.update(|window, cx| {
             // 挂载测试保持测试进程的默认语言，避免系统区域设置污染并行的菜单测试。
             crate::settings::SettingsStore::global(cx).update(cx, |store, _| {
-                store.settings.language = crate::settings::Language::En;
+                store.settings.language = crate::settings::Language::of("en").unwrap();
             });
             let focus = cx.focus_handle();
             window.focus(&focus, cx);
